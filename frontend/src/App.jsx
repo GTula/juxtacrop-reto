@@ -1,21 +1,19 @@
 import { useEffect, useState } from "react";
-
-const API = import.meta.env.VITE_API_URL;
+import { getCrops } from "./services/api.js";
 
 export default function App() {
-  const [db, setDb] = useState("cargando...");
+  const [status, setStatus] = useState("cargando...");
 
   useEffect(() => {
-    fetch(`${API}/health/db`)
-      .then((r) => r.json())
-      .then((d) => setDb(`OK (PostGIS ${d.postgis})`))
-      .catch(() => setDb("sin conexión"));
+    getCrops()
+      .then(({ crops }) => setStatus(`OK (${crops.length} cultivos en el catálogo)`))
+      .catch((error) => setStatus(error.message));
   }, []);
 
   return (
     <main style={{ fontFamily: "sans-serif", padding: 24 }}>
       <h1>JuxtaCrop</h1>
-      <p>Backend + base de datos: {db}</p>
+      <p>Backend: {status}</p>
     </main>
   );
 }

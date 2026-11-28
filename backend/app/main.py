@@ -1,8 +1,8 @@
-import os
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import create_engine, text
+
+from app.api.routes import v1
+from app.core.errors import register_error_handlers
 
 app = FastAPI(title="JuxtaCrop API")
 
@@ -12,17 +12,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-engine = create_engine(os.environ["DATABASE_URL"])
+register_error_handlers(app)
+app.include_router(v1.router)
 
 
 @app.get("/health")
 def health():
     return {"status": "ok"}
-
-
-@app.get("/health/db")
-def health_db():
-    with engine.connect() as conn:
-        version = conn.execute(text("SELECT PostGIS_Version()")).scalar()
-    return {"status": "ok", "postgis": version}

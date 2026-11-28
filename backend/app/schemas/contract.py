@@ -1,0 +1,181 @@
+"""Esquemas de entrada y salida de la API (/api/v1)."""
+
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+Variable = Literal["rainfall", "temperature", "soilMoisture", "vegetation", "slope"]
+Scenario = Literal["dry", "normal", "wet"]
+Priority = Literal["organicMatter", "water", "erosion", "nitrogen", "pests", "income"]
+# Año + estación, por ejemplo "2027-winter"
+SEASON_PATTERN = r"^\d{4}-(summer|winter)$"
+
+
+# ---------- Datos comunes ----------
+
+class Polygon(BaseModel):
+    type: Literal["Polygon"]
+    coordinates: list[list[tuple[float, float]]] = Field(min_length=1)  # [lon, lat]
+
+    @field_validator("coordinates")
+    @classmethod
+    def check_rings(cls, rings):
+        for ring in rings:
+            if len(ring) < 4 or ring[0] != ring[-1]:
+                raise ValueError("Cada anillo debe estar cerrado y tener al menos 3 vértices")
+            if any(not (-180 <= lon <= 180 and -90 <= lat <= 90) for lon, lat in ring):
+                raise ValueError("Coordenadas fuera de rango; el orden es longitud, latitud")
+        return rings
+
+
+class Plot(BaseModel):
+    id: str = Field(min_length=1)
+    geometry: Polygon
+
+
+class ReferencePeriod(BaseModel):
+    from_: date = Field(alias="from")
+    to: date
+
+
+class FieldRequest(BaseModel):
+    field: Polygon
+    plots: list[Plot] = Field(min_length=1)
+    referencePeriod: ReferencePeriod
+
+
+class HistoryEntry(BaseModel):
+    season: str = Field(pattern=SEASON_PATTERN)
+    crop: str
+
+
+class PlotHistory(BaseModel):
+    plotId: str
+    status: Literal["known", "unknown"]
+    entries: list[HistoryEntry] = Field(default_factory=list, max_length=6)
+
+
+class Assignment(BaseModel):
+    plotId: str
+    season: str = Field(pattern=SEASON_PATTERN)
+    crop: str
+
+
+class Plan(BaseModel):
+    id: str = Field(min_length=1)
+    name: str
+    assignments: list[Assignment] = Field(min_length=1)
+
+
+class PlanComparisonRequest(FieldRequest):
+    history: list[PlotHistory]
+    plans: list[Plan] = Field(min_length=2, max_length=2)
+    scenario: Scenario
+
+
+class Constraints(BaseModel):
+    irrigation: bool = False
+    specializedMachinery: bool = False
+    livestock: bool = False
+
+
+class RotationSuggestionRequest(FieldRequest):
+    history: list[PlotHistory]
+    priorities: list[Priority] = Field(default_factory=list)
+    constraints: Constraints = Field(default_factory=Constraints)
+
+
+# ---------- Respuestas ----------
+# "simulated" indica que los valores son de ejemplo (RNF-05).
+
+class Location(BaseModel):
+    name: str
+    latitude: float
+    longitude: float
+
+
+class LocationSearchResponse(BaseModel):
+    simulated: bool
+    results: list[Location]
+
+
+class Indicator(BaseModel):
+    plotId: str
+    variable: Variable
+    value: float
+    unit: str
+    source: str
+    resolution: str
+    period: ReferencePeriod
+    coverage: float = Field(ge=0, le=1)
+
+
+class MissingIndicator(BaseModel):
+    plotId: str
+    variable: Variable
+    reason: str
+
+
+class ConditionsResponse(BaseModel):
+    simulated: bool
+    indicators: list[Indicator]
+    missing: list[MissingIndicator]
+
+
+class PlotEvaluation(BaseModel):
+    plotId: str
+    score: float | None
+    reason: str | None = None  # motivo cuando no hay puntaje
+    warnings: list[str] = Field(default_factory=list)
+
+
+class PlanEvaluation(BaseModel):
+    planId: str
+    plots: list[PlotEvaluation]
+
+
+class PlotDifference(BaseModel):
+    plotId: str
+    scoreDelta: float | None  # plan 2 menos plan 1
+    factors: list[str]
+
+
+class PlanComparisonResponse(BaseModel):
+    simulated: bool
+    scenario: Scenario
+    evaluations: list[PlanEvaluation]
+    differences: list[PlotDifference]
+
+
+class Evidence(BaseModel):
+    statement: str
+    value: str
+    source: str
+
+
+class Alternative(BaseModel):
+    id: str
+    name: str
+    assignments: list[Assignment]
+    reason: str
+    evidence: list[Evidence]
+    benefits: list[str]
+    risks: list[str]
+    gaps: list[str]
+
+
+class RotationSuggestionResponse(BaseModel):
+    simulated: bool
+    alternatives: list[Alternative]
+
+
+class InvalidInputResponse(BaseModel):
+    code: str
+    field: str
+    detail: str
+
+
+class UnavailableResponse(BaseModel):
+    code: str
+    detail: str

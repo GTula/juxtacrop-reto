@@ -13,10 +13,25 @@ docker compose up --build
 | Servicio | URL |
 |---|---|
 | Frontend | http://localhost:5173 |
-| Backend (docs) | http://localhost:8000/docs |
-| Base de datos | localhost:5432 (user/pass/db: `juxtacrop`) |
+| Backend (docs de la API) | http://localhost:8000/docs |
 
-Frenar: `Ctrl+C`. Borrar también la base: `docker compose down -v`.
+Frenar: `Ctrl+C`.
+
+## Tests
+```
+docker compose run --rm backend pytest
+```
+
+## API (`/api/v1`)
+Sin base de datos ni usuarios: cada pedido lleva todos sus datos. Por ahora las respuestas son simuladas (`"simulated": true`), salvo el catálogo.
+
+| Método y ruta | Función |
+|---|---|
+| `GET /crops` | Catálogo de cultivos (`backend/config/cultivos.json`) |
+| `GET /locations/search?q=` | Buscar ubicaciones |
+| `POST /conditions` | Condiciones ambientales |
+| `POST /plan-comparisons` | Comparar dos planes |
+| `POST /rotation-suggestions` | Rotaciones alternativas |
 
 ## Estructura
 - `frontend/` – Vite + React
