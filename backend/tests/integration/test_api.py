@@ -145,3 +145,12 @@ def test_dependency_failure_returns_503(monkeypatch):
     response = post("conditions", FIELD_REQUEST)
     assert response.status_code == 503
     assert response.json() == {"code": "source_unavailable", "detail": "Fuente caída"}
+
+
+def test_plot_in_several_parts():
+    request = copy.deepcopy(FIELD_REQUEST)
+    parts = [square(-58.0, -33.0, 0.004)["coordinates"], square(-57.994, -33.0, 0.004)["coordinates"]]
+    request["plots"] = [{"id": "p1", "geometry": {"type": "MultiPolygon", "coordinates": parts}}]
+    assert post("conditions", request).status_code == 200
+    saved = client.put("/api/v1/fields", json={"geometry": request["field"], "plots": [{**request["plots"][0], "name": "P1"}]})
+    assert saved.status_code == 200, saved.text

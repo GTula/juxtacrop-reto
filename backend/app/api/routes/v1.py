@@ -1,14 +1,47 @@
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel, Field, model_validator
 
 from app.schemas import contract as c
 from app.services import mocks
 from app.services.catalog import load_catalog
 from app.services.validation import validate_field, validate_history, validate_plans
+from app.services import fields as field_store
 
 router = APIRouter(
     prefix="/api/v1",
     responses={422: {"model": c.InvalidInputResponse}, 503: {"model": c.UnavailableResponse}},
 )
+
+
+class FieldSave(BaseModel):
+    id: str | None = None
+    geometry: dict
+    plots: list[dict] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def check_geojson(self):
+        if self.geometry.get("type") != "Polygon" or not self.geometry.get("coordinates"):
+            raise ValueError("El campo debe ser un GeoJSON Polygon.")
+        for plot in self.plots:
+            if plot.get("geometry", {}).get("type") not in ("Polygon", "MultiPolygon"):
+                raise ValueError("Cada parcela debe ser un GeoJSON Polygon o MultiPolygon.")
+        return self
+
+
+@router.put("/fields", status_code=200)
+def save_field(request: FieldSave):
+    try:
+        return field_store.validate_and_save(request.geometry, request.plots, request.id)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail={"code": "invalid_geometry", "detail": str(error)}) from error
+
+
+@router.get("/fields/{field_id}")
+def read_field(field_id: str):
+    result = field_store.get_field(field_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Campo no encontrado")
+    return result
 
 
 @router.get("/crops")

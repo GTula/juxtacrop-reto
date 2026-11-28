@@ -23,9 +23,9 @@ export class ApiError extends Error {
  * @param {unknown} [body] si se envía, el pedido es POST
  * @returns {Promise<any>}
  */
-async function request(path, body) {
+async function request(path, body, method = "POST") {
   const options = body
-    ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+    ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
     : undefined;
 
   let response;
@@ -37,7 +37,8 @@ async function request(path, body) {
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    throw new ApiError(response.status, error.code ?? "unknown_error", error.detail ?? response.statusText, error.field);
+    const detail = typeof error.detail === "string" ? error.detail : error.detail?.detail ?? response.statusText;
+    throw new ApiError(response.status, error.code ?? error.detail?.code ?? "unknown_error", detail, error.field);
   }
   return response.json();
 }
@@ -47,6 +48,9 @@ export const getCrops = () => request("/crops");
 
 /** @param {string} query @returns {Promise<Api.LocationSearchResponse>} */
 export const searchLocations = (query) => request(`/locations/search?q=${encodeURIComponent(query)}`);
+
+/** @param {{id?: string, geometry: Api.Polygon, plots: Array<Api.Plot & {name:string}>}} body */
+export const saveField = (body) => request("/fields", body, "PUT");
 
 /** @param {Api.FieldRequest} body @returns {Promise<Api.ConditionsResponse>} */
 export const getConditions = (body) => request("/conditions", body);

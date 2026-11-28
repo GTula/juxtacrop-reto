@@ -29,9 +29,23 @@ class Polygon(BaseModel):
         return rings
 
 
+class MultiPolygon(BaseModel):
+    """Parcela en varias partes, por ejemplo al recortarla contra un campo cóncavo."""
+
+    type: Literal["MultiPolygon"]
+    coordinates: list[list[list[tuple[float, float]]]] = Field(min_length=1)
+
+    @field_validator("coordinates")
+    @classmethod
+    def check_parts(cls, parts):
+        for rings in parts:
+            Polygon.check_rings(rings)
+        return parts
+
+
 class Plot(BaseModel):
     id: str = Field(min_length=1)
-    geometry: Polygon
+    geometry: Polygon | MultiPolygon = Field(discriminator="type")
 
 
 class ReferencePeriod(BaseModel):

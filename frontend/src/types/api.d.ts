@@ -12,9 +12,14 @@ export interface Polygon {
   coordinates: [number, number][][];
 }
 
+export interface MultiPolygon {
+  type: "MultiPolygon";
+  coordinates: [number, number][][][];
+}
+
 export interface Plot {
   id: string;
-  geometry: Polygon;
+  geometry: Polygon | MultiPolygon;
 }
 
 export interface ReferencePeriod {
