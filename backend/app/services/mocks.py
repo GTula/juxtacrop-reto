@@ -1,45 +1,13 @@
 """Respuestas simuladas. Cada función se reemplaza por su implementación real:
-condiciones (Etapa 5), alternativas y comparación (Etapas 6 a 8).
+alternativas y comparación (Etapas 6 a 8).
 """
 
 from app.schemas.contract import (
     PlanComparisonRequest,
-    FieldRequest,
     RotationSuggestionRequest,
 )
 
 SOURCE = "Dato simulado"
-
-def conditions(request: FieldRequest) -> dict:
-    # La vegetación se devuelve como faltante para poder probar ese caso en la interfaz
-    examples = [
-        ("rainfall", 1150, "mm/año"),
-        ("temperature", 17.8, "°C"),
-        ("soilMoisture", 0.27, "m³/m³"),
-        ("slope", 2.4, "%"),
-    ]
-    period = request.referencePeriod.model_dump(by_alias=True)
-    return {
-        "simulated": True,
-        "indicators": [
-            {
-                "plotId": plot.id,
-                "variable": variable,
-                "value": value,
-                "unit": unit,
-                "source": SOURCE,
-                "resolution": "No aplica",
-                "period": period,
-                "coverage": 1.0,
-            }
-            for plot in request.plots
-            for variable, value, unit in examples
-        ],
-        "missing": [
-            {"plotId": plot.id, "variable": "vegetation", "reason": "Fuente sin cobertura (ejemplo)"}
-            for plot in request.plots
-        ],
-    }
 
 
 def compare_plans(request: PlanComparisonRequest) -> dict:

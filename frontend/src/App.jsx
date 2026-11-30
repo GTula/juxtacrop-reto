@@ -2,8 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "./app.css";
+import logoMark from "./assets/logo-mark.svg";
 import DrawBar from "./components/DrawBar.jsx";
 import FieldPanel from "./components/FieldPanel.jsx";
+import ConditionsPanel from "./components/ConditionsPanel.jsx";
+import MapPanel from "./components/MapPanel.jsx";
 import SearchCard from "./components/SearchCard.jsx";
 import { useDrawing } from "./hooks/useDrawing.js";
 import { useFieldLayers } from "./hooks/useFieldLayers.js";
@@ -29,7 +32,7 @@ function loadDraft() {
 function fit(map, geometry) {
   const padding = map.getSize().x < 900
     ? { padding: [30, 30] }
-    : { paddingTopLeft: [60, 110], paddingBottomRight: [390, 100] };
+    : { paddingTopLeft: [330, 45], paddingBottomRight: [330, 65] };
   map.fitBounds(L.geoJSON(geometry).getBounds(), padding);
 }
 
@@ -40,6 +43,7 @@ export default function App() {
   const [{ field, plots }, setDraft] = useState(loadDraft);
   const [selectedId, setSelectedId] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
+  const [place, setPlace] = useState(null);
   const [savedId, setSavedId] = useState("");
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -149,9 +153,12 @@ export default function App() {
 
   function choose(place) {
     const position = [place.latitude, place.longitude];
+    const label = document.createElement("span");
+    label.textContent = place.name;
     map.flyTo(position, 14, { duration: 1.2 });
     markerRef.current?.remove();
-    markerRef.current = L.marker(position).addTo(map).bindPopup(place.name).openPopup();
+    markerRef.current = L.marker(position).addTo(map).bindPopup(label).openPopup();
+    setPlace(place);
     setSearchOpen(false);
     notify(`${place.name}. Acercá el mapa a tu campo y presioná Dibujar campo.`);
   }
@@ -164,7 +171,8 @@ export default function App() {
     <main className="app-shell">
       <div className="map" ref={mapNode} aria-label="Mapa satelital" />
       <header className="brand">
-        <span className="brand-mark">▰</span> juxtacrop <span className="brand-tag">PLANIFICACIÓN AGRÍCOLA</span>
+        <img className="brand-mark" src={logoMark} alt="" />
+        <span>juxtacrop</span>
       </header>
       {showSearch && (
         <SearchCard
@@ -178,24 +186,38 @@ export default function App() {
           }}
         />
       )}
-      {!showSearch && !drawing.mode && (
-        <button className="change-location" onClick={() => setSearchOpen(true)}>⌕ Buscar ubicación</button>
-      )}
-      <FieldPanel
-        field={field}
-        plots={plots}
-        selectedId={selectedId}
-        mode={drawing.mode}
-        saving={saving}
-        saved={saved}
-        onDraw={draw}
-        onSplit={split}
-        onClear={clearAll}
-        onSelect={select}
-        onRename={(id, name) => change({ plots: plots.map((p) => (p.id === id ? { ...p, name } : p)) })}
-        onDelete={(id) => change({ plots: plots.filter((p) => p.id !== id) })}
-        onSave={save}
-      />
+      <div className="map-panels">
+        <FieldPanel
+          field={field}
+          plots={plots}
+          selectedId={selectedId}
+          mode={drawing.mode}
+          saving={saving}
+          saved={saved}
+          onDraw={draw}
+          onSplit={split}
+          onClear={clearAll}
+          onSelect={select}
+          onRename={(id, name) => change({ plots: plots.map((p) => (p.id === id ? { ...p, name } : p)) })}
+          onDelete={(id) => change({ plots: plots.filter((p) => p.id !== id) })}
+          onSave={save}
+        />
+        <div className="map-panel-stack">
+          <MapPanel title="Ubicación">
+            <div className="location-row">
+              <span aria-hidden="true">📍</span>
+              <div className="location-details">
+                <strong>{place?.name ?? "Sin localidad seleccionada"}</strong>
+                {place && <small>{place.latitude.toFixed(4)}, {place.longitude.toFixed(4)}</small>}
+              </div>
+              <button className="location-link" disabled={Boolean(drawing.mode)} onClick={() => setSearchOpen(true)}>
+                {place ? "Cambiar" : "Buscar"}
+              </button>
+            </div>
+          </MapPanel>
+          <ConditionsPanel key={JSON.stringify(field)} field={field} />
+        </div>
+      </div>
       {drawing.mode && (
         <DrawBar mode={drawing.mode} count={drawing.count} onUndo={drawing.undo} onCancel={drawing.cancel} onFinish={drawing.finish} />
       )}

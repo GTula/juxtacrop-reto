@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { areaHa } from "../utils/geometry.js";
 import { formatHa } from "../utils/format.js";
+import MapPanel from "./MapPanel.jsx";
 
 export default function FieldPanel({
   field, plots, selectedId, mode, saving, saved,
@@ -10,8 +11,7 @@ export default function FieldPanel({
   const tool = (name) => (mode === name ? "tool active" : "tool");
 
   return (
-    <section className="field-panel">
-      <h2>Campo y parcelas</h2>
+    <MapPanel title="Campo y parcelas">
       <div className="tools">
         <button className={tool("field")} onClick={() => onDraw("field")}>⬠ Dibujar campo</button>
         <button className={tool("plot")} onClick={() => onDraw("plot")} disabled={!field}>✎ Dibujar parcela</button>
@@ -61,6 +61,6 @@ export default function FieldPanel({
       <button className="save-field" onClick={onSave} disabled={!field || saving || Boolean(mode)}>
         {saving ? "Validando…" : saved ? "Guardado en esta sesión ✓" : "Validar y guardar"}
       </button>
-    </section>
+    </MapPanel>
   );
 }

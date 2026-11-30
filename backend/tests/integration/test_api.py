@@ -4,9 +4,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core.errors import DependencyUnavailable
 from app.main import app
-from app.services import mocks
 
 client = TestClient(app)
 
@@ -93,14 +91,41 @@ def test_location_search_requires_query(params):
     assert_invalid(client.get("/api/v1/locations/search", params=params), "invalid_request")
 
 
-def test_conditions():
+@pytest.fixture
+def power_response(monkeypatch):
+    def fetch(url, *, params, timeout):
+        assert params["parameters"] == "PRECTOTCORR,T2M"
+        assert params["longitude"] == pytest.approx(-57.99)
+        assert params["latitude"] == pytest.approx(-32.99)
+        assert params["start"] == "20250101"
+        assert params["end"] == "20251231"
+        return httpx.Response(200, request=httpx.Request("GET", url), json={
+            "header": {"fill_value": -999},
+            "properties": {"parameter": {
+                "PRECTOTCORR": {"20250101": 0.07, "20250102": 2.7, "20250103": -999},
+                "T2M": {"20250101": 23.98, "20250102": 24.44},
+            }},
+        })
+
+    monkeypatch.setattr(httpx, "get", fetch)
+
+
+def test_conditions(power_response):
     response = post("conditions", FIELD_REQUEST)
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["simulated"] is True
+    assert body["simulated"] is False
     reported = {(i["plotId"], i["variable"]) for i in body["indicators"] + body["missing"]}
     assert len(reported) == 10  # 5 variables por 2 parcelas, con dato o con motivo
     assert body["indicators"][0]["period"] == FIELD_REQUEST["referencePeriod"]
+    assert [item["value"] for item in body["indicators"]] == [2.77, 24.21] * 2
+    assert body["indicators"][0]["coverage"] == pytest.approx(2 / 365)
+
+
+def test_conditions_without_parcels(power_response):
+    response = post("conditions", {**FIELD_REQUEST, "plots": []})
+    assert response.status_code == 200, response.text
+    assert [item["plotId"] for item in response.json()["indicators"]] == ["field", "field"]
 
 
 @pytest.mark.parametrize(
@@ -155,16 +180,16 @@ def test_rotation_suggestions():
 
 
 def test_dependency_failure_returns_503(monkeypatch):
-    def fail(_):
-        raise DependencyUnavailable("source_unavailable", "Fuente caída")
+    def fail(*args, **kwargs):
+        raise httpx.ReadTimeout("timeout")
 
-    monkeypatch.setattr(mocks, "conditions", fail)
+    monkeypatch.setattr(httpx, "get", fail)
     response = post("conditions", FIELD_REQUEST)
     assert response.status_code == 503
-    assert response.json() == {"code": "source_unavailable", "detail": "Fuente caída"}
+    assert response.json() == {"code": "source_unavailable", "detail": "No se pudo consultar NASA POWER."}
 
 
-def test_plot_in_several_parts():
+def test_plot_in_several_parts(power_response):
     request = copy.deepcopy(FIELD_REQUEST)
     parts = [square(-58.0, -33.0, 0.004)["coordinates"], square(-57.994, -33.0, 0.004)["coordinates"]]
     request["plots"] = [{"id": "p1", "geometry": {"type": "MultiPolygon", "coordinates": parts}}]

@@ -1,7 +1,13 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { searchLocations } from "../services/api.js";
 
 export default function SearchCard({ onChoose, onClose }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    const element = dialog.current;
+    element.showModal();
+    return () => element.close();
+  }, []);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -44,10 +50,10 @@ export default function SearchCard({ onChoose, onClose }) {
   }
 
   return (
-    <section className="search-card">
+    <dialog ref={dialog} className="search-card" aria-labelledby="search-title" onCancel={onClose}>
       {onClose && <button className="clear close-search" onClick={onClose} aria-label="Cerrar búsqueda">×</button>}
       <p className="eyebrow">EXPLORÁ TU CAMPO</p>
-      <h1>¿Dónde está tu establecimiento?</h1>
+      <h1 id="search-title">¿Dónde está tu establecimiento?</h1>
       <p className="intro">Buscá una localidad y ubicala en el mapa satelital.</p>
       <form onSubmit={submit} className="search-form">
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Ej.: Dolores, Soriano" aria-label="Buscar localidad" />
@@ -70,6 +76,6 @@ export default function SearchCard({ onChoose, onClose }) {
         </ul>
       )}
       <p className="note">Fuente de localidades: IDE Uruguay.</p>
-    </section>
+    </dialog>
   );
 }

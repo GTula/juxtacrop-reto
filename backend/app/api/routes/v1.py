@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field, model_validator
 from app.schemas import contract as c
 from app.services import mocks
 from app.services.catalog import load_catalog
+from app.services.weather import get_conditions
 from app.services.locations import search_locations
 from app.services.validation import validate_field, validate_history, validate_plans
 from app.services import fields as field_store
@@ -56,9 +57,9 @@ def locations_search(q: str = Query(min_length=1, pattern=r"\S")):
 
 
 @router.post("/conditions", response_model=c.ConditionsResponse)
-def conditions(request: c.FieldRequest):
+def conditions(request: c.ConditionsRequest):
     validate_field(request)
-    return mocks.conditions(request)
+    return get_conditions(request)
 
 
 @router.post("/plan-comparisons", response_model=c.PlanComparisonResponse)

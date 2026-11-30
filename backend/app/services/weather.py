@@ -1,0 +1,75 @@
+from math import isfinite
+from statistics import mean
+
+import httpx
+from shapely.geometry import shape
+
+from app.core.errors import DependencyUnavailable
+from app.schemas.contract import ConditionsRequest
+
+POWER_URL = "https://power.larc.nasa.gov/api/temporal/daily/point"
+
+
+def get_conditions(request: ConditionsRequest) -> dict:
+    point = shape(request.field.model_dump()).representative_point()
+    period = request.referencePeriod
+    start, end = period.from_, period.to
+    days = (end - start).days + 1
+
+    try:
+        response = httpx.get(
+            POWER_URL,
+            params={
+                "parameters": "PRECTOTCORR,T2M",
+                "community": "AG",
+                "longitude": point.x,
+                "latitude": point.y,
+                "start": start.strftime("%Y%m%d"),
+                "end": end.strftime("%Y%m%d"),
+                "format": "JSON",
+            },
+            timeout=10,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        series = payload["properties"]["parameter"]
+        fill_value = payload["header"]["fill_value"]
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
+        raise DependencyUnavailable("source_unavailable", "No se pudo consultar NASA POWER.") from error
+
+    indicators = []
+    missing = [
+        (variable, "Fuente aún no integrada.")
+        for variable in ("soilMoisture", "vegetation", "slope")
+    ]
+    for parameter, variable, unit, aggregate in (
+        ("PRECTOTCORR", "rainfall", "mm", sum),
+        ("T2M", "temperature", "°C", mean),
+    ):
+        values = [
+            value for value in series.get(parameter, {}).values()
+            if isinstance(value, (int, float)) and isfinite(value) and value != fill_value
+        ]
+        if values:
+            indicators.append({
+                "variable": variable,
+                "value": round(aggregate(values), 2),
+                "unit": unit,
+                "source": "NASA POWER (MERRA-2)",
+                "resolution": "0,5° × 0,625°",
+                "period": period,
+                "coverage": len(values) / days,
+            })
+        else:
+            missing.append((variable, "NASA POWER no devolvió datos para el período."))
+
+    # Se conserva el contrato por parcela. Los valores corresponden al entorno común del campo.
+    plot_ids = [plot.id for plot in request.plots] or ["field"]
+    return {
+        "simulated": False,
+        "indicators": [{"plotId": plot_id, **item} for plot_id in plot_ids for item in indicators],
+        "missing": [
+            {"plotId": plot_id, "variable": variable, "reason": reason}
+            for plot_id in plot_ids for variable, reason in missing
+        ],
+    }

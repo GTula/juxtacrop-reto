@@ -23,7 +23,7 @@ docker compose run --rm backend pytest
 ```
 
 ## API (`/api/v1`)
-La búsqueda de localidades consulta IDE Uruguay. Las condiciones, comparaciones y alternativas siguen usando respuestas simuladas (`"simulated": true`).
+La búsqueda de localidades consulta IDE Uruguay. Las condiciones consultan lluvia y temperatura en NASA POWER. Las comparaciones y alternativas usan respuestas simuladas (`"simulated": true`).
 
 | Método y ruta | Función |
 |---|---|

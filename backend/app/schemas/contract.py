@@ -59,6 +59,10 @@ class FieldRequest(BaseModel):
     referencePeriod: ReferencePeriod
 
 
+class ConditionsRequest(FieldRequest):
+    plots: list[Plot] = Field(default_factory=list)
+
+
 class HistoryEntry(BaseModel):
     season: str = Field(pattern=SEASON_PATTERN)
     crop: str
