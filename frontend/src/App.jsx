@@ -7,6 +7,7 @@ import DrawBar from "./components/DrawBar.jsx";
 import FieldPanel from "./components/FieldPanel.jsx";
 import ConditionsPanel from "./components/ConditionsPanel.jsx";
 import MapPanel from "./components/MapPanel.jsx";
+import HistoryDialog from "./components/HistoryDialog.jsx";
 import SearchCard from "./components/SearchCard.jsx";
 import { useDrawing } from "./hooks/useDrawing.js";
 import { useFieldLayers } from "./hooks/useFieldLayers.js";
@@ -42,6 +43,7 @@ export default function App() {
   const [map, setMap] = useState(null);
   const [{ field, plots }, setDraft] = useState(loadDraft);
   const [selectedId, setSelectedId] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [place, setPlace] = useState(null);
   const [savedId, setSavedId] = useState("");
@@ -140,7 +142,8 @@ export default function App() {
   async function save() {
     setSaving(true);
     try {
-      const result = await saveField({ ...(savedId ? { id: savedId } : {}), geometry: field, plots });
+      const geometryPlots = plots.map(({ id, name, geometry }) => ({ id, name, geometry }));
+      const result = await saveField({ ...(savedId ? { id: savedId } : {}), geometry: field, plots: geometryPlots });
       setSavedId(result.id);
       setSaved(true);
       notify(`Campo y ${plots.length} parcelas validados.`);
@@ -166,6 +169,18 @@ export default function App() {
   // La búsqueda se abre al empezar y se aparta para no tapar el dibujo
   const [located, setLocated] = useState(false);
   const showSearch = !drawing.mode && (searchOpen || (!field && !located));
+  const historyPlot = plots.find((plot) => plot.id === selectedId) ?? plots[0];
+
+  function saveHistory(history, allPlots) {
+    setDraft((current) => ({
+      ...current,
+      plots: current.plots.map((plot) => allPlots || plot.id === historyPlot.id
+        ? { ...plot, history: { plotId: plot.id, ...history } }
+        : plot),
+    }));
+    setHistoryOpen(false);
+    notify(allPlots ? "Historial guardado en todas las parcelas." : "Historial guardado.");
+  }
 
   return (
     <main className="app-shell">
@@ -214,10 +229,21 @@ export default function App() {
                 {place ? "Cambiar" : "Buscar"}
               </button>
             </div>
+            {historyPlot && (
+              <div className="plot-history">
+                <strong>{historyPlot.name}</strong>
+                <button className="save-field" disabled={Boolean(drawing.mode)} onClick={() => setHistoryOpen(true)}>
+                  {historyPlot.history ? "Editar historial de cultivos" : "Cargar historial de cultivos"}
+                </button>
+              </div>
+            )}
           </MapPanel>
           <ConditionsPanel key={JSON.stringify(field)} field={field} />
         </div>
       </div>
+      {historyOpen && historyPlot && (
+        <HistoryDialog plot={historyPlot} plotCount={plots.length} onClose={() => setHistoryOpen(false)} onSave={saveHistory} />
+      )}
       {drawing.mode && (
         <DrawBar mode={drawing.mode} count={drawing.count} onUndo={drawing.undo} onCancel={drawing.cancel} onFinish={drawing.finish} />
       )}
