@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field, model_validator
 from app.schemas import contract as c
 from app.services import mocks
 from app.services.catalog import load_catalog
+from app.services.locations import search_locations
 from app.services.validation import validate_field, validate_history, validate_plans
 from app.services import fields as field_store
 
@@ -50,8 +51,8 @@ def crops() -> dict:
 
 
 @router.get("/locations/search", response_model=c.LocationSearchResponse)
-def search_locations(q: str = Query(min_length=1, pattern=r"\S")):
-    return mocks.search_locations(q)
+def locations_search(q: str = Query(min_length=1, pattern=r"\S")):
+    return search_locations(q)
 
 
 @router.post("/conditions", response_model=c.ConditionsResponse)

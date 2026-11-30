@@ -1,8 +1,6 @@
 """Respuestas simuladas. Cada función se reemplaza por su implementación real:
-búsqueda (Etapa 3), condiciones (Etapa 5), alternativas y comparación (Etapas 6 a 8).
+condiciones (Etapa 5), alternativas y comparación (Etapas 6 a 8).
 """
-
-import unicodedata
 
 from app.schemas.contract import (
     PlanComparisonRequest,
@@ -11,25 +9,6 @@ from app.schemas.contract import (
 )
 
 SOURCE = "Dato simulado"
-
-LOCATIONS = [
-    {"name": "Dolores, Soriano", "latitude": -33.53, "longitude": -58.22},
-    {"name": "Mercedes, Soriano", "latitude": -33.25, "longitude": -58.03},
-    {"name": "Young, Río Negro", "latitude": -32.69, "longitude": -57.63},
-    {"name": "Paysandú, Paysandú", "latitude": -32.32, "longitude": -58.08},
-]
-
-
-def _normalize(text: str) -> str:
-    decomposed = unicodedata.normalize("NFD", text.lower())
-    return "".join(c for c in decomposed if not unicodedata.combining(c)).strip()
-
-
-def search_locations(query: str) -> dict:
-    wanted = _normalize(query)
-    results = [place for place in LOCATIONS if wanted in _normalize(place["name"])]
-    return {"simulated": True, "results": results}
-
 
 def conditions(request: FieldRequest) -> dict:
     # La vegetación se devuelve como faltante para poder probar ese caso en la interfaz

@@ -23,7 +23,7 @@ docker compose run --rm backend pytest
 ```
 
 ## API (`/api/v1`)
-Sin base de datos ni usuarios: cada pedido lleva todos sus datos. Por ahora las respuestas son simuladas (`"simulated": true`), salvo el catálogo.
+La búsqueda de localidades consulta IDE Uruguay. Las condiciones, comparaciones y alternativas siguen usando respuestas simuladas (`"simulated": true`).
 
 | Método y ruta | Función |
 |---|---|

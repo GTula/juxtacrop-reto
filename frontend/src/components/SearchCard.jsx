@@ -69,7 +69,7 @@ export default function SearchCard({ onChoose, onClose }) {
           ))}
         </ul>
       )}
-      <p className="note">Las ubicaciones disponibles son datos de demostración.</p>
+      <p className="note">Fuente de localidades: IDE Uruguay.</p>
     </section>
   );
 }

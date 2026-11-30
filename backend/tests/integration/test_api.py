@@ -1,5 +1,6 @@
 import copy
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -62,13 +63,29 @@ def test_crops():
     assert len(response.json()["crops"]) >= 10
 
 
-def test_location_search_ignores_case_and_accents():
-    results = client.get("/api/v1/locations/search", params={"q": "paysandu"}).json()["results"]
-    assert [r["name"] for r in results] == ["Paysandú, Paysandú"]
+def test_location_search_retries_with_locality(monkeypatch):
+    queries = []
+
+    def ide_response(self, url, *, params):
+        queries.append(params["q"])
+        matches = [{"localidad": "MELO", "departamento": "CERRO LARGO", "lat": -32.3678, "lng": -54.1665}]
+        return httpx.Response(200, request=httpx.Request("GET", url), json=matches if params["q"] == "melo" else [])
+
+    monkeypatch.setattr(httpx.Client, "get", ide_response)
+    response = client.request("GET", "/api/v1/locations/search", params={"q": "melo, uruguaay"})
+    assert queries == ["melo, uruguaay", "melo"]
+    assert response.json() == {
+        "simulated": False,
+        "results": [{"name": "MELO, CERRO LARGO", "latitude": -32.3678, "longitude": -54.1665}],
+    }
 
 
-def test_location_search_without_matches():
-    assert client.get("/api/v1/locations/search", params={"q": "zzz"}).json()["results"] == []
+def test_location_search_without_matches(monkeypatch):
+    def ide_response(self, url, *, params):
+        return httpx.Response(200, request=httpx.Request("GET", url), json=[])
+
+    monkeypatch.setattr(httpx.Client, "get", ide_response)
+    assert client.request("GET", "/api/v1/locations/search", params={"q": "zzz"}).json()["results"] == []
 
 
 @pytest.mark.parametrize("params", [{}, {"q": ""}, {"q": "   "}])
