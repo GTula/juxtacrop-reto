@@ -99,7 +99,7 @@ export interface ConditionsResponse {
     unit: string;
     source: string;
     resolution: string;
-    period: ReferencePeriod;
+    period: ReferencePeriod | null;
     /** 0 a 1 */
     coverage: number;
   }[];

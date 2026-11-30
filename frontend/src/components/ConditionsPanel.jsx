@@ -5,6 +5,7 @@ import MapPanel from "./MapPanel.jsx";
 const LABELS = {
   rainfall: "Lluvia acumulada",
   temperature: "Temperatura media",
+  slope: "Pendiente media estimada",
 };
 const number = new Intl.NumberFormat("es-UY", { maximumFractionDigits: 2 });
 
@@ -31,14 +32,14 @@ export default function ConditionsPanel({ field }) {
     }
   }
 
-  const source = result?.indicators[0];
+  const sources = new Map(result?.indicators.map(({ source, resolution }) => [source, resolution]));
   return (
     <MapPanel title="Condiciones ambientales">
       {!field ? (
         <p className="panel-help">Dibujá un campo para consultar sus condiciones.</p>
       ) : (
         <>
-          <p className="panel-help">Entorno del campo · Año {year}</p>
+          <p className="panel-help">Clima del entorno · Año {year}</p>
           <button className="tool" onClick={consult} disabled={loading}>
             {loading ? "Consultando…" : "Consultar condiciones"}
           </button>
@@ -53,7 +54,9 @@ export default function ConditionsPanel({ field }) {
             {result?.missing.filter(({ variable }) => variable in LABELS).map(({ variable, reason }) => (
               <p className="message" key={variable}>{LABELS[variable]}: {reason}</p>
             ))}
-            {source && <p className="note">{source.source} · Resolución {source.resolution}</p>}
+            {[...sources].map(([source, resolution]) => (
+              <p className="note" key={source}>{source} · Resolución {resolution}</p>
+            ))}
           </div>
         </>
       )}

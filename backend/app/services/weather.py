@@ -6,12 +6,14 @@ from shapely.geometry import shape
 
 from app.core.errors import DependencyUnavailable
 from app.schemas.contract import ConditionsRequest
+from app.services.terrain import mean_slope
 
 POWER_URL = "https://power.larc.nasa.gov/api/temporal/daily/point"
 
 
 def get_conditions(request: ConditionsRequest) -> dict:
-    point = shape(request.field.model_dump()).representative_point()
+    field = shape(request.field.model_dump())
+    point = field.representative_point()
     period = request.referencePeriod
     start, end = period.from_, period.to
     days = (end - start).days + 1
@@ -34,13 +36,17 @@ def get_conditions(request: ConditionsRequest) -> dict:
         payload = response.json()
         series = payload["properties"]["parameter"]
         fill_value = payload["header"]["fill_value"]
-    except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
-        raise DependencyUnavailable("source_unavailable", "No se pudo consultar NASA POWER.") from error
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        series = {}
+        fill_value = None
+        weather_failed = True
+    else:
+        weather_failed = False
 
     indicators = []
     missing = [
         (variable, "Fuente aún no integrada.")
-        for variable in ("soilMoisture", "vegetation", "slope")
+        for variable in ("soilMoisture", "vegetation")
     ]
     for parameter, variable, unit, aggregate in (
         ("PRECTOTCORR", "rainfall", "mm", sum),
@@ -61,7 +67,24 @@ def get_conditions(request: ConditionsRequest) -> dict:
                 "coverage": len(values) / days,
             })
         else:
-            missing.append((variable, "NASA POWER no devolvió datos para el período."))
+            reason = "No se pudo consultar NASA POWER." if weather_failed else "NASA POWER no devolvió datos para el período."
+            missing.append((variable, reason))
+
+    slope = mean_slope(field)
+    if slope is None:
+        if weather_failed:
+            raise DependencyUnavailable("source_unavailable", "No se pudo consultar NASA POWER ni Open-Meteo.")
+        missing.append(("slope", "No se pudo obtener la elevación de Open-Meteo."))
+    else:
+        indicators.append({
+            "variable": "slope",
+            "value": slope,
+            "unit": "%",
+            "source": "Copernicus DEM GLO-90 (Open-Meteo)",
+            "resolution": "90 m",
+            "period": None,
+            "coverage": 1.0,
+        })
 
     # Se conserva el contrato por parcela. Los valores corresponden al entorno común del campo.
     plot_ids = [plot.id for plot in request.plots] or ["field"]

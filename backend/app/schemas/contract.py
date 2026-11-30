@@ -125,7 +125,7 @@ class Indicator(BaseModel):
     unit: str
     source: str
     resolution: str
-    period: ReferencePeriod
+    period: ReferencePeriod | None
     coverage: float = Field(ge=0, le=1)
 
 

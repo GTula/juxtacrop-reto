@@ -94,6 +94,11 @@ def test_location_search_requires_query(params):
 @pytest.fixture
 def power_response(monkeypatch):
     def fetch(url, *, params, timeout):
+        if url.endswith("/elevation"):
+            count = len(params["latitude"].split(","))
+            return httpx.Response(200, request=httpx.Request("GET", url), json={
+                "elevation": [100, 118, 100, 100] * (count // 4),
+            })
         assert params["parameters"] == "PRECTOTCORR,T2M"
         assert params["longitude"] == pytest.approx(-57.99)
         assert params["latitude"] == pytest.approx(-32.99)
@@ -118,14 +123,30 @@ def test_conditions(power_response):
     reported = {(i["plotId"], i["variable"]) for i in body["indicators"] + body["missing"]}
     assert len(reported) == 10  # 5 variables por 2 parcelas, con dato o con motivo
     assert body["indicators"][0]["period"] == FIELD_REQUEST["referencePeriod"]
-    assert [item["value"] for item in body["indicators"]] == [2.77, 24.21] * 2
+    assert [item["value"] for item in body["indicators"]] == [2.77, 24.21, 10.0] * 2
+    assert body["indicators"][2]["period"] is None
     assert body["indicators"][0]["coverage"] == pytest.approx(2 / 365)
 
 
 def test_conditions_without_parcels(power_response):
     response = post("conditions", {**FIELD_REQUEST, "plots": []})
     assert response.status_code == 200, response.text
-    assert [item["plotId"] for item in response.json()["indicators"]] == ["field", "field"]
+    assert [item["plotId"] for item in response.json()["indicators"]] == ["field"] * 3
+
+
+def test_conditions_preserve_weather_when_elevation_fails(power_response, monkeypatch):
+    fetch = httpx.get
+
+    def fetch_without_elevation(url, **kwargs):
+        if url.endswith("/elevation"):
+            raise httpx.ReadTimeout("timeout")
+        return fetch(url, **kwargs)
+
+    monkeypatch.setattr(httpx, "get", fetch_without_elevation)
+    response = post("conditions", {**FIELD_REQUEST, "plots": []})
+    assert response.status_code == 200, response.text
+    assert [item["variable"] for item in response.json()["indicators"]] == ["rainfall", "temperature"]
+    assert any(item["variable"] == "slope" for item in response.json()["missing"])
 
 
 @pytest.mark.parametrize(
@@ -186,7 +207,7 @@ def test_dependency_failure_returns_503(monkeypatch):
     monkeypatch.setattr(httpx, "get", fail)
     response = post("conditions", FIELD_REQUEST)
     assert response.status_code == 503
-    assert response.json() == {"code": "source_unavailable", "detail": "No se pudo consultar NASA POWER."}
+    assert response.json() == {"code": "source_unavailable", "detail": "No se pudo consultar NASA POWER ni Open-Meteo."}
 
 
 def test_plot_in_several_parts(power_response):
