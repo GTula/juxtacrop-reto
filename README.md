@@ -23,7 +23,7 @@ docker compose run --rm backend pytest
 ```
 
 ## API (`/api/v1`)
-La búsqueda de localidades consulta IDE Uruguay. Las condiciones usan NASA POWER para lluvia y temperatura y estiman la pendiente media del campo con [Copernicus DEM GLO-90 (90 m), vía Open-Meteo](https://open-meteo.com/en/docs/elevation-api). Las comparaciones y alternativas usan respuestas simuladas (`"simulated": true`).
+La búsqueda de localidades consulta IDE Uruguay. Las condiciones usan NASA POWER para lluvia, temperatura y humedad superficial del suelo (saturación media de 0 a 5 cm) y estiman la pendiente media del campo con [Copernicus DEM GLO-90 (90 m), vía Open-Meteo](https://open-meteo.com/en/docs/elevation-api). Las comparaciones y alternativas usan respuestas simuladas (`"simulated": true`).
 
 | Método y ruta | Función |
 |---|---|

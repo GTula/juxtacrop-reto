@@ -99,7 +99,7 @@ def power_response(monkeypatch):
             return httpx.Response(200, request=httpx.Request("GET", url), json={
                 "elevation": [100, 118, 100, 100] * (count // 4),
             })
-        assert params["parameters"] == "PRECTOTCORR,T2M"
+        assert params["parameters"] == "PRECTOTCORR,T2M,GWETTOP"
         assert params["longitude"] == pytest.approx(-57.99)
         assert params["latitude"] == pytest.approx(-32.99)
         assert params["start"] == "20250101"
@@ -109,6 +109,7 @@ def power_response(monkeypatch):
             "properties": {"parameter": {
                 "PRECTOTCORR": {"20250101": 0.07, "20250102": 2.7, "20250103": -999},
                 "T2M": {"20250101": 23.98, "20250102": 24.44},
+                "GWETTOP": {"20250101": 0.72, "20250102": 0.71, "20250103": -999},
             }},
         })
 
@@ -123,15 +124,17 @@ def test_conditions(power_response):
     reported = {(i["plotId"], i["variable"]) for i in body["indicators"] + body["missing"]}
     assert len(reported) == 10  # 5 variables por 2 parcelas, con dato o con motivo
     assert body["indicators"][0]["period"] == FIELD_REQUEST["referencePeriod"]
-    assert [item["value"] for item in body["indicators"]] == [2.77, 24.21, 10.0] * 2
-    assert body["indicators"][2]["period"] is None
+    assert [item["value"] for item in body["indicators"]] == [2.77, 24.21, 71.5, 10.0] * 2
+    assert body["indicators"][2]["unit"] == "% de saturación"
+    assert body["indicators"][2]["coverage"] == pytest.approx(2 / 365)
+    assert body["indicators"][3]["period"] is None
     assert body["indicators"][0]["coverage"] == pytest.approx(2 / 365)
 
 
 def test_conditions_without_parcels(power_response):
     response = post("conditions", {**FIELD_REQUEST, "plots": []})
     assert response.status_code == 200, response.text
-    assert [item["plotId"] for item in response.json()["indicators"]] == ["field"] * 3
+    assert [item["plotId"] for item in response.json()["indicators"]] == ["field"] * 4
 
 
 def test_conditions_preserve_weather_when_elevation_fails(power_response, monkeypatch):
@@ -145,7 +148,7 @@ def test_conditions_preserve_weather_when_elevation_fails(power_response, monkey
     monkeypatch.setattr(httpx, "get", fetch_without_elevation)
     response = post("conditions", {**FIELD_REQUEST, "plots": []})
     assert response.status_code == 200, response.text
-    assert [item["variable"] for item in response.json()["indicators"]] == ["rainfall", "temperature"]
+    assert [item["variable"] for item in response.json()["indicators"]] == ["rainfall", "temperature", "soilMoisture"]
     assert any(item["variable"] == "slope" for item in response.json()["missing"])
 
 

@@ -5,6 +5,7 @@ import MapPanel from "./MapPanel.jsx";
 const LABELS = {
   rainfall: "Lluvia acumulada",
   temperature: "Temperatura media",
+  soilMoisture: "Humedad media del suelo (0–5 cm)",
   slope: "Pendiente media estimada",
 };
 const number = new Intl.NumberFormat("es-UY", { maximumFractionDigits: 2 });
@@ -39,7 +40,7 @@ export default function ConditionsPanel({ field }) {
         <p className="panel-help">Dibujá un campo para consultar sus condiciones.</p>
       ) : (
         <>
-          <p className="panel-help">Clima del entorno · Año {year}</p>
+          <p className="panel-help">Clima y humedad del entorno · Año {year}</p>
           <button className="tool" onClick={consult} disabled={loading}>
             {loading ? "Consultando…" : "Consultar condiciones"}
           </button>

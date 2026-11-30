@@ -22,7 +22,7 @@ def get_conditions(request: ConditionsRequest) -> dict:
         response = httpx.get(
             POWER_URL,
             params={
-                "parameters": "PRECTOTCORR,T2M",
+                "parameters": "PRECTOTCORR,T2M,GWETTOP",
                 "community": "AG",
                 "longitude": point.x,
                 "latitude": point.y,
@@ -44,13 +44,11 @@ def get_conditions(request: ConditionsRequest) -> dict:
         weather_failed = False
 
     indicators = []
-    missing = [
-        (variable, "Fuente aún no integrada.")
-        for variable in ("soilMoisture", "vegetation")
-    ]
+    missing = [("vegetation", "Fuente aún no integrada.")]
     for parameter, variable, unit, aggregate in (
         ("PRECTOTCORR", "rainfall", "mm", sum),
         ("T2M", "temperature", "°C", mean),
+        ("GWETTOP", "soilMoisture", "% de saturación", lambda values: mean(values) * 100),
     ):
         values = [
             value for value in series.get(parameter, {}).values()
