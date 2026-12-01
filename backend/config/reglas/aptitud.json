@@ -1,0 +1,44 @@
+{
+  "description": "Motor de aptitud (tarjeta 6.3). Método y fuentes en docs/requisitos/motor-aptitud.md. Los pesos y umbrales son provisorios hasta la revisión con experto (tarjeta 6.5).",
+  "weights": {
+    "climate": 0.7,
+    "rotation": 0.3
+  },
+  "rotation": {
+    "start": 100,
+    "alert": -50,
+    "warning": -25,
+    "info": 0,
+    "positive": 10
+  },
+  "climate": {
+    "excessRainFloor": 50,
+    "excessRainNote": "Ajuste propio: la lluvia por encima del óptimo de EcoCrop no baja el puntaje de lluvia de 50, porque su efecto depende del drenaje del suelo (que EcoCrop trata aparte). Sin esto, el sorgo granífero (máximo EcoCrop: 700 mm) daría 0 en Uruguay, donde se cultiva."
+  },
+  "lights": {
+    "green": 70,
+    "yellow": 40
+  },
+  "sources": {
+    "ecocrop-method": {
+      "name": "Brown, Redhead, Pywell y Price, EcoCrop Climatic Crop Suitability Scoring (OpenCLIM)",
+      "url": "https://github.com/OpenCLIM/ecocrop",
+      "local": false
+    },
+    "ecocrop-db": {
+      "name": "FAO EcoCrop (parámetros de cada cultivo)",
+      "url": "https://gaez.fao.org/pages/ecocrop",
+      "local": false
+    },
+    "power-climatology": {
+      "name": "NASA POWER, climatología mensual 2001–2025",
+      "url": "https://power.larc.nasa.gov/",
+      "local": false
+    },
+    "mgap-planes-uso": {
+      "name": "MGAP, Planes de uso y manejo de suelos",
+      "url": "https://www.gub.uy/ministerio-ganaderia-agricultura-pesca/politicas-y-gestion/planes-uso-manejo-suelos",
+      "local": true
+    }
+  }
+}

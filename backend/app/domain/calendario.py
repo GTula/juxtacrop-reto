@@ -37,6 +37,8 @@ def month_range(months: list[int]) -> str:
 
 def _frees_at(planting: dict) -> int:
     """Primer mes en que la chacra queda libre (cosecha o supresión)."""
+    if planting["type"] == "pasture":
+        return 1  # una pastura que termina se puede levantar cuando haga falta: no limita por fechas
     return (planting.get("harvest") or planting["end"])[0]
 
 

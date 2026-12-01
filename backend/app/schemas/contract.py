@@ -102,6 +102,14 @@ class RotationCheckRequest(BaseModel):
     history: list[PlotHistory] = Field(min_length=1)
 
 
+class SuitabilityRequest(BaseModel):
+    field: Polygon
+    plots: list[Plot] = Field(min_length=1)
+    history: list[PlotHistory]
+    season: str = Field(pattern=SEASON_PATTERN)
+    constraints: Constraints = Field(default_factory=Constraints)
+
+
 class RotationSuggestionRequest(FieldRequest):
     history: list[PlotHistory]
     priorities: list[Priority] = Field(default_factory=list)
@@ -218,6 +226,48 @@ class PlotRotationCheck(BaseModel):
 
 class RotationCheckResponse(BaseModel):
     plots: list[PlotRotationCheck]
+
+
+class ClimateFactor(BaseModel):
+    value: float
+    score: int
+
+
+class ClimatePart(BaseModel):
+    score: int
+    temperature: ClimateFactor
+    rainfall: ClimateFactor
+    reasons: list[str]
+
+
+class RotationPart(BaseModel):
+    score: int
+    findings: list[dict]  # {severity, title}
+
+
+class CropSuitability(BaseModel):
+    crop: str
+    fits: bool  # False si no entra por fechas o por una pastura que sigue
+    planting: Literal["winter", "first", "second", "cover", "pasture"] | None
+    score: int | None = Field(default=None, ge=0, le=100)
+    light: Literal["green", "yellow", "red"] | None
+    climate: ClimatePart | None
+    rotation: RotationPart | None
+    reasons: list[str]
+    gaps: list[str]
+
+
+class PlotSuitability(BaseModel):
+    plotId: str
+    crops: list[CropSuitability]
+
+
+class SuitabilityResponse(BaseModel):
+    season: str
+    climateSource: str
+    plots: list[PlotSuitability]
+    gaps: list[str]
+    sources: list[SourceRef]
 
 
 class InvalidInputResponse(BaseModel):

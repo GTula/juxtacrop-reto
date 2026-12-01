@@ -71,7 +71,8 @@
           "verified": false
         }
       ],
-      "note": "Sin fuente uruguaya; no se usa en las sugerencias."
+      "note": "Sin fuente uruguaya; no se usa en las sugerencias.",
+      "suggest": false
     },
     "oats": {
       "plantings": [

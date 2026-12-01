@@ -247,3 +247,57 @@ def test_rotation_checks_returns_findings_per_plot():
 )
 def test_rotation_checks_rejects_invalid_history(history, code):
     assert_invalid(post("rotation-checks", {"history": history}), code)
+
+
+CLIMATOLOGY = {
+    "header": {"range": "2001-2025"},
+    "properties": {"parameter": {
+        "T2M": dict(zip(["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"],
+                        [24.9, 23.9, 21.5, 17.9, 14.0, 11.2, 10.5, 12.2, 14.1, 17.4, 20.4, 23.0])),
+        "PRECTOTCORR": dict(zip(["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"],
+                                [4.1, 5.1, 3.8, 4.7, 3.5, 2.6, 2.1, 3.2, 3.4, 4.5, 3.7, 4.0])),
+    }},
+}
+
+
+@pytest.fixture
+def climatology(monkeypatch):
+    from app.services import climatology as service
+    service._fetch.cache_clear()
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: httpx.Response(200, json=CLIMATOLOGY, request=httpx.Request("GET", a[0])))
+    yield
+    service._fetch.cache_clear()
+
+
+def test_suitability_ranks_crops_per_plot(climatology):
+    request = {
+        "field": FIELD_REQUEST["field"],
+        "plots": FIELD_REQUEST["plots"],
+        "history": [
+            {"plotId": "p1", "status": "known", "entries": [{"season": "2026-winter", "crop": "wheat"}]},
+            {"plotId": "p2", "status": "unknown", "entries": []},
+        ],
+        "season": "2026-summer",
+    }
+    response = post("suitability", request)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    p1 = {c["crop"]: c for c in body["plots"][0]["crops"]}
+    assert p1["rice"]["fits"] is False
+    assert p1["soybean"]["planting"] == "second" and 0 <= p1["soybean"]["score"] <= 100
+    p2 = {c["crop"]: c for c in body["plots"][1]["crops"]}
+    assert p2["rice"]["fits"] is True  # sin historial no se descarta por fechas
+    assert body["sources"] and body["gaps"]
+
+
+def test_suitability_returns_503_when_power_fails(monkeypatch):
+    from app.services import climatology as service
+    service._fetch.cache_clear()
+
+    def fail(*args, **kwargs):
+        raise httpx.ReadTimeout("timeout")
+
+    monkeypatch.setattr(httpx, "get", fail)
+    request = {"field": FIELD_REQUEST["field"], "plots": FIELD_REQUEST["plots"],
+               "history": HISTORY, "season": "2026-summer"}
+    assert post("suitability", request).status_code == 503

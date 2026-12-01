@@ -1,7 +1,12 @@
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, model_validator
 
+from shapely.geometry import shape
+
+from app.core.errors import InvalidInput
+from app.domain import aptitud
 from app.domain.rotacion import check_sequence
+from app.services.climatology import get_climatology
 from app.schemas import contract as c
 from app.services import mocks
 from app.services.catalog import load_catalog
@@ -83,6 +88,34 @@ def rotation_checks(request: c.RotationCheckRequest):
             }
             for item in request.history
         ]
+    }
+
+
+@router.post("/suitability", response_model=c.SuitabilityResponse)
+def suitability(request: c.SuitabilityRequest):
+    plot_ids = {plot.id for plot in request.plots}
+    if len(plot_ids) != len(request.plots):
+        raise InvalidInput("duplicate_plot_id", "plots", "Identificador de parcela repetido")
+    validate_history(request.history, plot_ids)
+    point = shape(request.field.model_dump()).representative_point()
+    climate = get_climatology(point.x, point.y)
+    history = {item.plotId: [(e.season, e.crop) for e in item.entries] for item in request.history}
+    config = aptitud.load_config()
+    return {
+        "season": request.season,
+        "climateSource": f"NASA POWER, climatología mensual ({climate['period']})",
+        "plots": [
+            {"plotId": plot.id,
+             "crops": aptitud.rank(request.season, history[plot.id], climate, request.constraints.irrigation)}
+            for plot in request.plots
+        ],
+        "gaps": [
+            "Sin datos de suelo (textura, pH, carbono): todavía no entran en el puntaje.",
+            "La pendiente todavía no entra en el puntaje. El MGAP exige que la erosión estimada no supere "
+            "la tolerancia del suelo.",
+            "El clima es el promedio de 25 años: no considera años secos o húmedos (eso es la etapa 7).",
+        ],
+        "sources": list(config["sources"].values()),
     }
 
 

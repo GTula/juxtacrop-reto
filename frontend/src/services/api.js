@@ -61,5 +61,8 @@ export const comparePlans = (body) => request("/plan-comparisons", body);
 /** @param {Api.RotationCheckRequest} body @returns {Promise<Api.RotationCheckResponse>} */
 export const checkRotation = (body) => request("/rotation-checks", body);
 
+/** @param {Api.SuitabilityRequest} body @returns {Promise<Api.SuitabilityResponse>} */
+export const getSuitability = (body) => request("/suitability", body);
+
 /** @param {Api.RotationSuggestionRequest} body @returns {Promise<Api.RotationSuggestionResponse>} */
 export const suggestRotations = (body) => request("/rotation-suggestions", body);

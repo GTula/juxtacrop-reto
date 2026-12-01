@@ -87,6 +87,41 @@ export interface RotationCheckResponse {
   plots: { plotId: string; findings: RotationFinding[] }[];
 }
 
+export interface SuitabilityRequest {
+  field: Polygon;
+  plots: Plot[];
+  history: PlotHistory[];
+  season: Season;
+  constraints?: { irrigation?: boolean; specializedMachinery?: boolean; livestock?: boolean };
+}
+
+export interface CropSuitability {
+  crop: string;
+  /** false si no entra por fechas o porque sigue una pastura */
+  fits: boolean;
+  planting: "winter" | "first" | "second" | "cover" | "pasture" | null;
+  /** 0 a 100 */
+  score: number | null;
+  light: "green" | "yellow" | "red" | null;
+  climate: {
+    score: number;
+    temperature: { value: number; score: number };
+    rainfall: { value: number; score: number };
+    reasons: string[];
+  } | null;
+  rotation: { score: number; findings: { severity: RotationFinding["severity"]; title: string }[] } | null;
+  reasons: string[];
+  gaps: string[];
+}
+
+export interface SuitabilityResponse {
+  season: Season;
+  climateSource: string;
+  plots: { plotId: string; crops: CropSuitability[] }[];
+  gaps: string[];
+  sources: RotationFinding["sources"];
+}
+
 export interface Crop {
   id: string;
   name: string;
@@ -95,6 +130,8 @@ export interface Crop {
   season: "summer" | "winter" | "perennial";
   temperatureC: { optimalMin: number; optimalMax: number; min: number; max: number };
   annualRainfallMm: { min: number; max: number };
+  /** EcoCrop RMIN y RMAX */
+  rainfallAbsoluteMm: { min: number; max: number };
   waterUseMm: number;
   cycleDays: { min: number; max: number };
   nitrogenFixation: 0 | 1 | 2;
