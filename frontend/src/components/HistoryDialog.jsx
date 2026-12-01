@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getCrops } from "../services/api.js";
+import RotationFindings from "./RotationFindings.jsx";
 
 function recentSeasons(date = new Date()) {
   const lastWinter = date.getMonth() >= 10 ? date.getFullYear() : date.getFullYear() - 1;
@@ -31,10 +32,11 @@ export default function HistoryDialog({ plot, plotCount, onClose, onSave }) {
     };
   }, []);
 
+  const known = seasons
+    .filter(({ id }) => entries[id])
+    .map(({ id }) => ({ season: id, crop: entries[id] }));
+
   function save(allPlots) {
-    const known = seasons
-      .filter(({ id }) => entries[id])
-      .map(({ id }) => ({ season: id, crop: entries[id] }));
     onSave({ status: known.length ? "known" : "unknown", entries: known }, allPlots);
   }
 
@@ -78,6 +80,7 @@ export default function HistoryDialog({ plot, plotCount, onClose, onSave }) {
               </li>
             ))}
           </ol>
+          {crops && <RotationFindings plotId={plot.id} entries={known} />}
         </aside>
       </div>
       <footer className="history-footer">

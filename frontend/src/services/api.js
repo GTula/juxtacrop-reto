@@ -58,5 +58,8 @@ export const getConditions = (body) => request("/conditions", body);
 /** @param {Api.PlanComparisonRequest} body @returns {Promise<Api.PlanComparisonResponse>} */
 export const comparePlans = (body) => request("/plan-comparisons", body);
 
+/** @param {Api.RotationCheckRequest} body @returns {Promise<Api.RotationCheckResponse>} */
+export const checkRotation = (body) => request("/rotation-checks", body);
+
 /** @param {Api.RotationSuggestionRequest} body @returns {Promise<Api.RotationSuggestionResponse>} */
 export const suggestRotations = (body) => request("/rotation-suggestions", body);

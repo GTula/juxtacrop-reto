@@ -8,6 +8,7 @@ import FieldPanel from "./components/FieldPanel.jsx";
 import ConditionsPanel from "./components/ConditionsPanel.jsx";
 import MapPanel from "./components/MapPanel.jsx";
 import HistoryDialog from "./components/HistoryDialog.jsx";
+import RotationFindings from "./components/RotationFindings.jsx";
 import SearchCard from "./components/SearchCard.jsx";
 import { useDrawing } from "./hooks/useDrawing.js";
 import { useFieldLayers } from "./hooks/useFieldLayers.js";
@@ -235,6 +236,9 @@ export default function App() {
                 <button className="save-field" disabled={Boolean(drawing.mode)} onClick={() => setHistoryOpen(true)}>
                   {historyPlot.history ? "Editar historial de cultivos" : "Cargar historial de cultivos"}
                 </button>
+                {historyPlot.history && !historyOpen && (
+                  <RotationFindings plotId={historyPlot.id} entries={historyPlot.history.entries} />
+                )}
               </div>
             )}
           </MapPanel>

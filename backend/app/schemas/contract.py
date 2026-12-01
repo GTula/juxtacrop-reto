@@ -98,6 +98,10 @@ class Constraints(BaseModel):
     livestock: bool = False
 
 
+class RotationCheckRequest(BaseModel):
+    history: list[PlotHistory] = Field(min_length=1)
+
+
 class RotationSuggestionRequest(FieldRequest):
     history: list[PlotHistory]
     priorities: list[Priority] = Field(default_factory=list)
@@ -186,6 +190,34 @@ class Alternative(BaseModel):
 class RotationSuggestionResponse(BaseModel):
     simulated: bool
     alternatives: list[Alternative]
+
+
+class SourceRef(BaseModel):
+    name: str
+    url: str | None
+    local: bool  # True si es una fuente uruguaya verificada
+
+
+class RotationFinding(BaseModel):
+    rule: Literal[
+        "monoculture", "cerealStubble", "canolaRepeat", "sclerotinia",
+        "noPastureOrCover", "legumeCredit", "insufficientHistory",
+    ]
+    severity: Literal["alert", "warning", "info", "positive"]
+    seasons: list[str]
+    crops: list[str]
+    title: str  # recomendación corta
+    message: str  # justificación; vacía si no hay
+    sources: list[SourceRef]
+
+
+class PlotRotationCheck(BaseModel):
+    plotId: str
+    findings: list[RotationFinding]
+
+
+class RotationCheckResponse(BaseModel):
+    plots: list[PlotRotationCheck]
 
 
 class InvalidInputResponse(BaseModel):

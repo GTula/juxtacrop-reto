@@ -1,0 +1,94 @@
+{
+  "description": "Reglas de rotación (tarjeta 4.3). Justificación en docs/requisitos/reglas-rotacion.md. Los umbrales son provisorios hasta la revisión con experto agronómico (tarjeta 6.5).",
+  "sources": {
+    "inia-fusariosis": {
+      "name": "INIA La Estanzuela, Guía para el manejo de la fusariosis de la espiga en trigo (2014)",
+      "url": "https://images.engormix.com/externalFiles/6_Trigo-alerta-oct2017-guia.pdf",
+      "local": true
+    },
+    "inia-phoma": {
+      "name": "INIA, Stewart et al., Avances en control de Phoma en canola",
+      "url": "https://inia.uy/sites/default/files/publications/2024-10/Avances-control-Phoma-en-Canola-Silvina-Stewart.pdf",
+      "local": true
+    },
+    "ernst-anii": {
+      "name": "Ernst et al., Evaluación y rediseño de sistemas agrícolas (ANII FSA_1_2018)",
+      "url": "https://redi.anii.org.uy/jspui/bitstream/20.500.12381/3606/2/Informe_final_publicable_FSA_1_2018_1_151930.pdf",
+      "local": true
+    },
+    "inia-arroz": {
+      "name": "INIA, Análisis económico de rotaciones arroceras contrastantes (Serie Técnica 257)",
+      "url": "https://inia.uy/sites/default/files/publications/2024-10/ST-257-p100-104.pdf",
+      "local": true
+    },
+    "inia-carbono": {
+      "name": "Baethgen y Rubio, Revista INIA 65 (2021): carbono en las rotaciones de La Estanzuela",
+      "url": "https://inia.uy/sites/default/files/publications/2024-10/Revista-INIA-65-Junio-2021-17.pdf",
+      "local": true
+    },
+    "inia-cobertura": {
+      "name": "Revista INIA 74 (2023): cultivos de servicio, proyecto FPTA",
+      "url": "https://www.inia.uy/sites/default/files/publications/2024-10/Revista-INIA-74-set-2023-22.pdf",
+      "local": true
+    },
+    "inta-girasol": {
+      "name": "Ivancovich y Lavilla, INTA Pergamino: enfermedades del girasol",
+      "url": "https://images.engormix.com/externalFiles/6_INTA-ivancovich-girasol.pdf",
+      "local": false
+    },
+    "principio-general": {
+      "name": "Principio general de rotación (sin fuente uruguaya verificada todavía)",
+      "url": null,
+      "local": false
+    }
+  },
+  "rules": {
+    "monoculture": {
+      "enabled": true,
+      "warningAt": 2,
+      "alertAt": 3,
+      "skip": ["canola", "alfalfa", "redclover"],
+      "sources": {
+        "soybean": ["ernst-anii"],
+        "rice": ["inia-arroz"],
+        "wheat": ["inia-fusariosis"],
+        "barley": ["inia-fusariosis"],
+        "default": ["principio-general"]
+      }
+    },
+    "cerealStubble": {
+      "enabled": true,
+      "crops": ["wheat", "barley"],
+      "stubble": ["wheat", "barley", "corn"],
+      "sources": ["inia-fusariosis"]
+    },
+    "canolaRepeat": {
+      "enabled": true,
+      "crops": ["canola"],
+      "minYears": 3,
+      "sources": ["inia-phoma"]
+    },
+    "sclerotinia": {
+      "enabled": true,
+      "focus": ["sunflower"],
+      "hosts": ["soybean", "sunflower", "canola", "pea"],
+      "minYears": 3,
+      "sources": ["inta-girasol"]
+    },
+    "noPastureOrCover": {
+      "enabled": true,
+      "protective": ["alfalfa", "redclover", "vetch", "oats", "ryegrass"],
+      "minKnownSeasons": 4,
+      "sources": ["inia-carbono"]
+    },
+    "legumeCredit": {
+      "enabled": true,
+      "legumes": ["soybean", "pea", "vetch", "redclover", "alfalfa"],
+      "followers": ["corn", "sorghum", "rice", "wheat", "barley", "oats", "ryegrass"],
+      "sources": {
+        "vetch": ["inia-cobertura"],
+        "default": ["principio-general"]
+      }
+    }
+  }
+}

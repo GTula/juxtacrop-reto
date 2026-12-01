@@ -64,6 +64,29 @@ export interface RotationSuggestionRequest extends FieldRequest {
   constraints?: { irrigation?: boolean; specializedMachinery?: boolean; livestock?: boolean };
 }
 
+export interface RotationCheckRequest {
+  history: PlotHistory[];
+}
+
+export interface RotationFinding {
+  rule:
+    | "monoculture" | "cerealStubble" | "canolaRepeat" | "sclerotinia"
+    | "noPastureOrCover" | "legumeCredit" | "insufficientHistory";
+  severity: "alert" | "warning" | "info" | "positive";
+  seasons: Season[];
+  crops: string[];
+  /** Recomendación corta */
+  title: string;
+  /** Justificación; vacía si no hay */
+  message: string;
+  /** local: fuente uruguaya verificada */
+  sources: { name: string; url: string | null; local: boolean }[];
+}
+
+export interface RotationCheckResponse {
+  plots: { plotId: string; findings: RotationFinding[] }[];
+}
+
 export interface Crop {
   id: string;
   name: string;

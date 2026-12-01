@@ -220,3 +220,30 @@ def test_plot_in_several_parts(power_response):
     assert post("conditions", request).status_code == 200
     saved = client.put("/api/v1/fields", json={"geometry": request["field"], "plots": [{**request["plots"][0], "name": "P1"}]})
     assert saved.status_code == 200, saved.text
+
+
+def test_rotation_checks_returns_findings_per_plot():
+    history = [
+        {"plotId": "p1", "status": "known", "entries": [
+            {"season": "2023-summer", "crop": "soybean"}, {"season": "2024-summer", "crop": "soybean"}]},
+        {"plotId": "p2", "status": "unknown", "entries": []},
+    ]
+    response = post("rotation-checks", {"history": history})
+    assert response.status_code == 200, response.text
+    plots = {plot["plotId"]: plot["findings"] for plot in response.json()["plots"]}
+    assert [f["rule"] for f in plots["p1"]] == ["monoculture"]
+    assert plots["p1"][0]["sources"][0]["url"].startswith("https://")
+    assert [f["rule"] for f in plots["p2"]] == ["insufficientHistory"]
+
+
+@pytest.mark.parametrize(
+    ("history", "code"),
+    [
+        ([{"plotId": "p1", "status": "known", "entries": [{"season": "2024-summer", "crop": "banana"}]}], "unknown_crop"),
+        ([{"plotId": "p1", "status": "known", "entries": [
+            {"season": "2024-summer", "crop": "corn"}, {"season": "2024-summer", "crop": "soybean"}]}], "duplicate_season"),
+        ([{"plotId": "p1", "status": "unknown", "entries": []}] * 2, "invalid_history"),
+    ],
+)
+def test_rotation_checks_rejects_invalid_history(history, code):
+    assert_invalid(post("rotation-checks", {"history": history}), code)

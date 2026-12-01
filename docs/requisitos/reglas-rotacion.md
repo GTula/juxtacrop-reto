@@ -53,8 +53,9 @@ patógenos (soja y girasol: esclerotinia) y cultivos de la misma familia donde e
 
 ## 5. Cómo se traduce a reglas
 
-Agregar al catálogo (`cultivos.json`) un campo **`diseaseGroups`** con los grupos de patógenos de cada
-cultivo, y que las reglas usen eso en lugar de la familia:
+Implementado en `backend/app/domain/rotacion/rules.py`. Los grupos de cultivos, los umbrales y las
+fuentes de cada regla están en `backend/config/reglas/rotacion.json`, para que el experto pueda
+ajustarlos sin tocar código. Las reglas usan grupos de enfermedades compartidas en lugar de la familia:
 
 | Grupo | Cultivos | Regla | Gravedad |
 |---|---|---|---|

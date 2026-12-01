@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, model_validator
 
+from app.domain.rotacion import check_sequence
 from app.schemas import contract as c
 from app.services import mocks
 from app.services.catalog import load_catalog
@@ -69,6 +70,20 @@ def plan_comparisons(request: c.PlanComparisonRequest):
     validate_history(request.history, plot_ids)
     validate_plans(request.plans, plot_ids)
     return mocks.compare_plans(request)
+
+
+@router.post("/rotation-checks", response_model=c.RotationCheckResponse)
+def rotation_checks(request: c.RotationCheckRequest):
+    validate_history(request.history, {item.plotId for item in request.history})
+    return {
+        "plots": [
+            {
+                "plotId": item.plotId,
+                "findings": check_sequence([(entry.season, entry.crop) for entry in item.entries]),
+            }
+            for item in request.history
+        ]
+    }
 
 
 @router.post("/rotation-suggestions", response_model=c.RotationSuggestionResponse)
