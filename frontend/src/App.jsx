@@ -9,6 +9,7 @@ import ConditionsPanel from "./components/ConditionsPanel.jsx";
 import MapPanel from "./components/MapPanel.jsx";
 import HistoryDialog from "./components/HistoryDialog.jsx";
 import RotationFindings from "./components/RotationFindings.jsx";
+import RotationPlansDialog from "./components/RotationPlansDialog.jsx";
 import SearchCard from "./components/SearchCard.jsx";
 import { useDrawing } from "./hooks/useDrawing.js";
 import { useFieldLayers } from "./hooks/useFieldLayers.js";
@@ -45,6 +46,7 @@ export default function App() {
   const [{ field, plots }, setDraft] = useState(loadDraft);
   const [selectedId, setSelectedId] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [plansOpen, setPlansOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [place, setPlace] = useState(null);
   const [savedId, setSavedId] = useState("");
@@ -239,12 +241,18 @@ export default function App() {
                 {historyPlot.history && !historyOpen && (
                   <RotationFindings plotId={historyPlot.id} entries={historyPlot.history.entries} />
                 )}
+                <button className="tool plans-button" disabled={Boolean(drawing.mode)} onClick={() => setPlansOpen(true)}>
+                  Ver rotaciones sugeridas
+                </button>
               </div>
             )}
           </MapPanel>
           <ConditionsPanel key={JSON.stringify(field)} field={field} />
         </div>
       </div>
+      {plansOpen && historyPlot && (
+        <RotationPlansDialog field={field} plot={historyPlot} onClose={() => setPlansOpen(false)} />
+      )}
       {historyOpen && historyPlot && (
         <HistoryDialog plot={historyPlot} plotCount={plots.length} onClose={() => setHistoryOpen(false)} onSave={saveHistory} />
       )}

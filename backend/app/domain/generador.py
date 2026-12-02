@@ -76,6 +76,10 @@ def generate(history: list[tuple[str, str]], climate: dict, soil: dict | None = 
         expanded = [plan + [option]
                     for plan in beam
                     for option in _step(plan, history, season, climate, irrigation, soil)]
+        # Como mucho la mitad del plan con pasturas (límite provisorio; justificación y estado de la
+        # fuente en docs/requisitos/generador-rotaciones.md)
+        limit = config["maxPastureShare"] * config["horizonSeasons"]
+        expanded = [plan for plan in expanded if sum(p["planting"] == "pasture" for p in plan) <= limit]
         if not expanded:
             break
         expanded.sort(key=_plan_score, reverse=True)

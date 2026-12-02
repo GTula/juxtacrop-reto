@@ -20,10 +20,16 @@ semáforo y su explicación.
    **estrategia de invierno** (grano, cobertura, pastura), para no perder planes con trigo o colza
    aunque puntúen un poco menos.
 4. **Las pasturas siguen:** si el plan siembra alfalfa o trébol rojo, ocupan las temporadas
-   siguientes (6 y 4) y no se elige otro cultivo encima.
-5. **Elige 3 alternativas distintas:** primero, una por estrategia de invierno distinta; después, las
+   siguientes (6 y 4) y no se elige otro cultivo encima. Cuando terminan, **no se vuelve a sembrar
+   la misma pastura**: en una rotación cultivo-pastura, después de la pastura vienen cultivos.
+5. **Como mucho la mitad del plan con pasturas.** Según investigadores de INIA, en el ensayo de La
+   Estanzuela las rotaciones 50 % cultivos / 50 % pasturas funcionan tan bien como las de más pastura
+   (⚪ dato de un resumen de búsqueda, sin verificar en el documento original). Sin este límite, como
+   el puntaje no mide la producción de grano, un plan de 3 años solo con trébol rojo salía primero.
+   El límite es configurable (`maxPastureShare`) y debe revisarlo el experto.
+6. **Elige 3 alternativas distintas:** primero, una por estrategia de invierno distinta; después, las
    mejores que difieran en al menos 3 de las 6 temporadas.
-6. **Puntaje del plan:** el promedio de los puntajes de sus temporadas.
+7. **Puntaje del plan:** el promedio de los puntajes de sus temporadas.
 
 ## 2. Qué explica cada alternativa
 

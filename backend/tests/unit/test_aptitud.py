@@ -76,3 +76,18 @@ def test_rank_puts_fitting_crops_first_sorted_by_score():
     scores = [r["score"] for r in fitting]
     assert scores == sorted(scores, reverse=True)
     assert all(r["light"] in ("green", "yellow", "red") for r in fitting)
+
+
+def test_pasture_occupancy_counts_from_its_sowing():
+    # Trébol rojo (4 temporadas) cargado en cada temporada del historial: se sembró en invierno 2025
+    entries = [("2025-winter", "redclover"), ("2025-summer", "redclover"), ("2026-winter", "redclover")]
+    assert evaluate("wheat", "2027-winter", entries, CLIMATE)["fits"] is True
+    busy = evaluate("soybean", "2026-summer", entries, CLIMATE)
+    assert busy["fits"] is False and "trébol rojo" in busy["reasons"][0]
+
+
+def test_a_pasture_is_not_resown_right_after_it_ends():
+    entries = [("2025-winter", "redclover"), ("2025-summer", "redclover"),
+               ("2026-winter", "redclover"), ("2026-summer", "redclover")]
+    result = evaluate("redclover", "2027-winter", entries, CLIMATE)
+    assert result["fits"] is False and "Recién termina" in result["reasons"][0]

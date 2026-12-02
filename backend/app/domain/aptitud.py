@@ -139,11 +139,17 @@ def rotation_score(entries: list[tuple[str, str]], season: str, crop_id: str) ->
 # ---------- Evaluación ----------
 
 def _occupying_pasture(entries: list[tuple[str, str]], season: str) -> tuple[str, str] | None:
+    """La pastura que todavía ocupa la parcela en `season`, si hay una.
+
+    Una pastura aparece en varias temporadas seguidas; se siembra en la primera de la racha.
+    """
     index = season_index(season)
-    for sown, crop in entries:
-        start = season_index(sown)
+    by_index = {season_index(s): c for s, c in entries}
+    for start, crop in by_index.items():
+        if by_index.get(start - 1) == crop:
+            continue  # no es el comienzo de la racha
         if start < index < start + calendario.seasons_occupied(crop):
-            return sown, crop
+            return season_id(start), crop
     return None
 
 
@@ -171,6 +177,9 @@ def evaluate(crop_id: str, season: str, entries: list[tuple[str, str]], climate:
     if pasture and pasture[1] != crop_id:
         return _discarded(crop_id, f"La parcela sigue con {_name(pasture[1], False)} "
                                    f"(sembrada en {season_label(pasture[0])}).")
+    if not pasture and previous == crop_id and calendario.seasons_occupied(crop_id) > 1:
+        return _discarded(crop_id, f"Recién termina {_name(crop_id, False)}: en una rotación con pasturas "
+                                   "después de la pastura vienen cultivos, no otra vez la misma pastura.")
     if previous is None:
         gaps.append(f"No se sabe qué hubo en {season_label(previous_season)}: no se pudo revisar si entra por fechas.")
         fit = calendario.can_follow(None, crop_id)

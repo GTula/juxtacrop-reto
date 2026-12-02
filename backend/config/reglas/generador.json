@@ -4,5 +4,6 @@
   "beamWidth": 40,
   "perStrategy": 10,
   "alternatives": 3,
-  "minDifferentSeasons": 3
+  "minDifferentSeasons": 3,
+  "maxPastureShare": 0.5
 }

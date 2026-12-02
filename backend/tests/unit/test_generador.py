@@ -65,3 +65,14 @@ def test_alternatives_use_different_winter_strategies_when_possible():
 def test_after_wheat_the_first_summer_is_second_season():
     plans = generate([("2026-winter", "wheat")], CLIMATE, MEDIUM_SOIL, start="2026-summer")
     assert all(p["assignments"][0]["planting"] == "second" for p in plans)
+
+
+def test_pastures_take_at_most_half_of_the_plan_and_are_not_resown():
+    for history in ([], HISTORY):
+        for soil in (None, MEDIUM_SOIL):
+            for plan in generate(history, CLIMATE, soil, start="2027-winter"):
+                crops = [a["crop"] for a in plan["assignments"]]
+                pasture = [a for a in plan["assignments"] if a["planting"] == "pasture"]
+                assert len(pasture) <= 3, crops
+                # La misma pastura no ocupa más temporadas seguidas de las que dura
+                assert "redclover," * 5 not in ",".join(crops) + ",", crops
