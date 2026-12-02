@@ -191,6 +191,19 @@ export interface ConditionsResponse {
     coverage: number;
   }[];
   missing: { plotId: string; variable: Variable; reason: string }[];
+  /** Suelo (SoilGrids) y CONEAT de cada parcela; vacío si se consultó el campo sin parcelas */
+  soils: { plotId: string; soil: PlotSite["soil"]; coneat: PlotSite["coneat"] }[];
+  /** Lluvia (mm) y temperatura media (°C) de cada mes del período */
+  monthly: { month: string; rainfall: number | null; temperature: number | null }[];
+}
+
+export interface VegetationResponse {
+  plots: {
+    plotId: string;
+    indicator: ConditionsResponse["indicators"][number] | null;
+    reason: string | null;
+    monthly: { month: string; ndvi: number }[];
+  }[];
 }
 
 export interface PlanComparisonResponse {

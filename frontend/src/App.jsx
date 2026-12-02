@@ -247,7 +247,7 @@ export default function App() {
               </div>
             )}
           </MapPanel>
-          <ConditionsPanel key={JSON.stringify(field)} field={field} />
+          <ConditionsPanel key={`${JSON.stringify(field)}-${historyPlot?.id ?? "campo"}`} field={field} plot={historyPlot} />
         </div>
       </div>
       {plansOpen && historyPlot && (

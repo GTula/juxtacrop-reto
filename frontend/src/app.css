@@ -121,6 +121,17 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .history-footer .save-field{width:auto;margin:0 0 0 auto}
 @media(max-width:600px){.history-body{grid-template-columns:1fr;gap:12px}.history-header,.history-body,.history-footer{padding:14px}.history-header h2{font-size:18px}}
 
+.conditions-soil{margin-top:10px}
+.monthly-chart{margin:10px 0 0}
+.monthly-chart svg{display:block;width:100%;height:auto}
+.monthly-chart .bar{fill:#9cc2dd}
+.monthly-chart .temp{fill:none;stroke:#c2492f;stroke-width:2}
+.monthly-chart .ndvi{fill:none;stroke:#5f9a57;stroke-width:2;stroke-dasharray:4 3}
+.monthly-chart text{fill:#657166;font-size:9px}
+.monthly-chart figcaption{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px;color:#657166;font-size:10px}
+.monthly-chart .key{display:inline-block;width:10px;height:10px;border-radius:2px}
+.monthly-chart .key.bar{background:#9cc2dd}.monthly-chart .key.temp{height:2px;background:#c2492f}.monthly-chart .key.ndvi{height:2px;background:#5f9a57}
+.resolution-notes{margin:10px 0 0;padding-left:16px;color:#7a5410;font-size:11px;line-height:1.35}
 .conditions-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
 .conditions-metric{position:relative;display:grid;align-content:center;justify-items:center;gap:2px;min-height:62px;padding:8px 4px;border-radius:12px;background:#f0f3ea;text-align:center;font-size:20px;line-height:1.2}
 .conditions-metric strong{font-size:15px;font-weight:800}

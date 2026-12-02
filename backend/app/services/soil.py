@@ -1,10 +1,11 @@
 """Datos de suelo por punto: SoilGrids (ISRIC) y CONEAT (MGAP)."""
 
 from concurrent.futures import ThreadPoolExecutor
-from functools import lru_cache
 from io import BytesIO
 
 import httpx
+
+from app.services import http
 from PIL import Image
 
 SOILGRIDS_WCS = "https://maps.isric.org/mapserv"
@@ -17,14 +18,14 @@ NODATA = -32768
 
 def _coverage_mean(prop: str, depth: str, longitude: float, latitude: float) -> float | None:
     try:
-        response = httpx.get(SOILGRIDS_WCS, params=[
+        response = http.get(SOILGRIDS_WCS, params=[
             ("map", f"/map/{prop}.map"), ("SERVICE", "WCS"), ("VERSION", "2.0.1"),
             ("REQUEST", "GetCoverage"), ("COVERAGEID", f"{prop}_{depth}_mean"), ("FORMAT", "image/tiff"),
             ("SUBSET", f"long({longitude - HALF_CELL},{longitude + HALF_CELL})"),
             ("SUBSET", f"lat({latitude - HALF_CELL},{latitude + HALF_CELL})"),
             ("SUBSETTINGCRS", "http://www.opengis.net/def/crs/EPSG/0/4326"),
             ("OUTPUTCRS", "http://www.opengis.net/def/crs/EPSG/0/4326"),
-        ], timeout=20)
+        ], timeout=8, attempts=1)  # si SoilGrids está caído, no esperar de más
         response.raise_for_status()
         pixels = [v for v in Image.open(BytesIO(response.content)).getdata() if v not in (NODATA, 0)]
     except (httpx.HTTPError, OSError, ValueError):
@@ -37,7 +38,7 @@ def get_soil(longitude: float, latitude: float) -> dict | None:
     return _soilgrids(round(longitude, 3), round(latitude, 3))
 
 
-@lru_cache(maxsize=512)
+@http.cached()
 def _soilgrids(longitude: float, latitude: float) -> dict | None:
     # Se usa el servicio de mapas (WCS) y no la API de consulta por punto, que tarda 45–70 s.
     # Todas las propiedades de SoilGrids vienen multiplicadas por 10 (g/kg, pH×10, dg/kg).
@@ -87,7 +88,7 @@ def get_coneat(longitude: float, latitude: float) -> dict | None:
     return _coneat(round(longitude, 4), round(latitude, 4))
 
 
-@lru_cache(maxsize=512)
+@http.cached()
 def _coneat(longitude: float, latitude: float) -> dict | None:
     params = {
         "geometry": f"{longitude},{latitude}",
@@ -98,9 +99,9 @@ def _coneat(longitude: float, latitude: float) -> dict | None:
         "f": "json",
     }
     try:
-        index = httpx.get(f"{CONEAT_URL}/IndicesConeat/MapServer/0/query",
+        index = http.get(f"{CONEAT_URL}/IndicesConeat/MapServer/0/query",
                           params={**params, "outFields": "IND_CONEAT,PADRON,DEPTO"}, timeout=20)
-        group = httpx.get(f"{CONEAT_URL}/SuelosConeat/MapServer/1/query",
+        group = http.get(f"{CONEAT_URL}/SuelosConeat/MapServer/1/query",
                           params={**params, "outFields": "SC"}, timeout=20)
         index.raise_for_status()
         group.raise_for_status()

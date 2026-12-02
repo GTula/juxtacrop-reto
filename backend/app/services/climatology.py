@@ -13,6 +13,7 @@ from statistics import mean
 import httpx
 
 from app.core.errors import DependencyUnavailable
+from app.services import http
 
 POWER_CLIMATOLOGY_URL = "https://power.larc.nasa.gov/api/temporal/climatology/point"
 ERA5_URL = "https://archive-api.open-meteo.com/v1/archive"
@@ -46,7 +47,7 @@ def _fetch(longitude: float, latitude: float) -> dict:
 
 def _power(longitude: float, latitude: float) -> dict | None:
     try:
-        response = httpx.get(POWER_CLIMATOLOGY_URL, params={
+        response = http.get(POWER_CLIMATOLOGY_URL, params={
             "parameters": "T2M,PRECTOTCORR", "community": "AG",
             "longitude": longitude, "latitude": latitude, "format": "JSON",
         }, timeout=15)
@@ -65,7 +66,7 @@ def _power(longitude: float, latitude: float) -> dict | None:
 def _era5(longitude: float, latitude: float) -> dict | None:
     """Promedios mensuales calculados con los datos diarios de ERA5 2001–2025."""
     try:
-        response = httpx.get(ERA5_URL, params={
+        response = http.get(ERA5_URL, params={
             "latitude": latitude, "longitude": longitude,
             "start_date": ERA5_YEARS[0], "end_date": ERA5_YEARS[1],
             "daily": "temperature_2m_mean,precipitation_sum", "models": "era5", "timezone": "UTC",

@@ -9,6 +9,19 @@ from app.main import app
 client = TestClient(app)
 
 
+@pytest.fixture(autouse=True)
+def clear_caches():
+    """Las consultas externas quedan en memoria: cada test empieza sin nada guardado."""
+    from app.services import climatology, soil, terrain, vegetation, weather
+    caches = [weather._power, weather._era5, terrain._copernicus, terrain._srtm, soil._soilgrids, soil._coneat,
+              climatology._fetch, vegetation._ndvi]
+    for cache in caches:
+        cache.cache_clear()
+    yield
+    for cache in caches:
+        cache.cache_clear()
+
+
 def square(west, south, size):
     east, north = west + size, south + size
     ring = [[west, south], [east, south], [east, north], [west, north], [west, south]]
@@ -91,8 +104,15 @@ def test_location_search_requires_query(params):
     assert_invalid(client.get("/api/v1/locations/search", params=params), "invalid_request")
 
 
+SOIL = {"clay": 22.0, "sand": 40.0, "silt": 38.0, "ph": 6.5, "organicCarbon": 18.0, "texture": "medium"}
+
+
 @pytest.fixture
 def power_response(monkeypatch):
+    from app.services import weather
+    monkeypatch.setattr(weather, "get_soil", lambda lon, lat: SOIL)
+    monkeypatch.setattr(weather, "get_coneat", lambda lon, lat: None)
+
     def fetch(url, *, params, timeout):
         if url.endswith("/elevation"):
             count = len(params["latitude"].split(","))
@@ -125,6 +145,7 @@ def test_conditions(power_response):
     assert len(reported) == 10  # 5 variables por 2 parcelas, con dato o con motivo
     assert body["indicators"][0]["period"] == FIELD_REQUEST["referencePeriod"]
     assert [item["value"] for item in body["indicators"]] == [2.77, 24.21, 71.5, 10.0] * 2
+    assert [s["plotId"] for s in body["soils"]] == ["p1", "p2"] and body["soils"][0]["soil"]["texture"] == "medium"
     assert body["indicators"][2]["unit"] == "% de saturación"
     assert body["indicators"][2]["coverage"] == pytest.approx(2 / 365)
     assert body["indicators"][3]["period"] is None
@@ -141,7 +162,7 @@ def test_conditions_preserve_weather_when_elevation_fails(power_response, monkey
     fetch = httpx.get
 
     def fetch_without_elevation(url, **kwargs):
-        if url.endswith("/elevation"):
+        if url.endswith("/elevation") or "opentopodata" in url:
             raise httpx.ReadTimeout("timeout")
         return fetch(url, **kwargs)
 
@@ -202,7 +223,7 @@ def test_dependency_failure_returns_503(monkeypatch):
     monkeypatch.setattr(httpx, "get", fail)
     response = post("conditions", FIELD_REQUEST)
     assert response.status_code == 503
-    assert response.json() == {"code": "source_unavailable", "detail": "No se pudo consultar NASA POWER ni Open-Meteo."}
+    assert response.json() == {"code": "source_unavailable", "detail": "No se pudo consultar NASA POWER, ERA5 ni la elevación."}
 
 
 def test_plot_in_several_parts(power_response):
@@ -333,3 +354,63 @@ def test_climatology_prefers_era5_for_temperature_and_power_for_rain(monkeypatch
     backup = service.get_climatology(-57.7, -32.7)
     assert backup["temperature"][0] == 10.0 and backup["sources"]["temperature"] == "NASA POWER (respaldo)"
     service._fetch.cache_clear()
+
+
+def _response(url, payload, status=200):
+    return httpx.Response(status, json=payload, request=httpx.Request("GET", url))
+
+
+def test_conditions_use_era5_temperature_srtm_backup_and_monthly_series(power_response, monkeypatch):
+    fetch = httpx.get
+
+    def fake(url, **kwargs):
+        if "archive-api" in url:
+            days = ["2025-01-01", "2025-01-02", "2025-02-01"]
+            return _response(url, {"daily": {"time": days, "temperature_2m_mean": [20.0, 22.0, 30.0],
+                                             "precipitation_sum": [1.0, 1.0, 1.0]}})
+        if url.endswith("/elevation"):
+            raise httpx.ReadTimeout("timeout")
+        if "opentopodata" in url:
+            count = len(kwargs["params"]["locations"].split("|"))
+            return _response(url, {"results": [{"elevation": e} for e in [100, 118, 100, 100] * (count // 4)]})
+        return fetch(url, **kwargs)
+
+    monkeypatch.setattr(httpx, "get", fake)
+    body = post("conditions", {**FIELD_REQUEST, "plots": []}).json()
+    by_variable = {item["variable"]: item for item in body["indicators"]}
+    assert by_variable["temperature"]["source"] == "ERA5 (Open-Meteo)" and by_variable["temperature"]["value"] == 24.0
+    assert by_variable["rainfall"]["source"] == "NASA POWER (MERRA-2)"
+    assert by_variable["slope"]["source"].startswith("SRTM") and by_variable["slope"]["value"] == 10.0
+    assert body["monthly"][0] == {"month": "2025-01", "rainfall": 2.8, "temperature": 21.0}
+
+
+def test_external_calls_are_retried_once(monkeypatch):
+    from app.services import http
+    calls = []
+
+    def flaky(url, **kwargs):
+        calls.append(url)
+        if len(calls) == 1:
+            raise httpx.ConnectError("caído")
+        return _response(url, {"ok": True})
+
+    monkeypatch.setattr(httpx, "get", flaky)
+    assert http.get("https://example.org").json() == {"ok": True} and len(calls) == 2
+
+
+def test_vegetation_returns_mean_and_monthly_ndvi(monkeypatch):
+    def fake(url, **kwargs):
+        if url.endswith("/dates"):
+            return _response(url, {"dates": [{"modis_date": "A2025001", "calendar_date": "2025-01-01"},
+                                             {"modis_date": "A2025017", "calendar_date": "2025-01-17"},
+                                             {"modis_date": "A2025033", "calendar_date": "2025-02-02"}]})
+        return _response(url, {"subset": [{"calendar_date": "2025-01-01", "data": [6000]},
+                                          {"calendar_date": "2025-01-17", "data": [-3000]},
+                                          {"calendar_date": "2025-02-02", "data": [4000]}]})
+
+    monkeypatch.setattr(httpx, "get", fake)
+    body = post("vegetation", FIELD_REQUEST).json()
+    p1 = body["plots"][0]
+    assert p1["indicator"]["value"] == 0.5 and p1["indicator"]["unit"] == "NDVI"
+    assert p1["indicator"]["coverage"] == pytest.approx(0.67)
+    assert p1["monthly"] == [{"month": "2025-01", "ndvi": 0.6}, {"month": "2025-02", "ndvi": 0.4}]

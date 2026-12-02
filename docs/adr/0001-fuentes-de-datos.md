@@ -16,7 +16,7 @@
 | Pendiente | **Copernicus DEM GLO-90** (vía Open-Meteo) | 90 m | API sin clave | Licencia Copernicus DEM, gratis | En uso |
 | Suelo (textura, pH, carbono) | **SoilGrids 2.0** (ISRIC) | 250 m | Servicio de mapas WCS (~3 s); la API por punto tarda 45–70 s | CC BY 4.0, gratis | En uso |
 | | **CONEAT** (MGAP) | Por padrón / grupo | Servicio ArcGIS del MGAP | Público | En uso solo informativo (mide aptitud ganadera) |
-| Vegetación (NDVI) | MODIS MOD13Q1 (NASA) | 250 m, cada 16 días | API de ORNL DAAC por punto | Abierta, gratis | Pendiente de integrar (tarjeta 5.4) |
+| Vegetación (NDVI) | MODIS MOD13Q1 (NASA) | 250 m, cada 16 días | API de ORNL DAAC por punto (5–40 s) | Abierta, gratis | En uso |
 | | Sentinel-2 | 10 m | Requiere procesar imágenes | Abierta, gratis | Descartada por ahora: mucho procesamiento |
 
 ## 2. Comparación con estaciones (5.1)
@@ -49,20 +49,25 @@ En Paysandú hay solo 3 meses completos de lluvia en GHCN, así que no se usan.
 | Lluvia | NASA POWER | ERA5 | Mejor correlación y menor error mensual con estaciones |
 | Temperatura | ERA5 (Open-Meteo) | NASA POWER | Menor sesgo y error con estaciones |
 | Humedad del suelo | NASA POWER | — | Única con API simple; no puntúa |
-| Pendiente | Copernicus DEM GLO-90 | — (si falla, se avisa) | Mejor modelo de elevación global libre a 90 m |
+| Pendiente | Copernicus DEM GLO-90 | SRTM 90 m (OpenTopoData) | Mejor modelo de elevación global libre a 90 m; SRTM tiene la misma resolución |
 | Suelo | SoilGrids 2.0 (WCS) | — (si falla, se avisa y no puntúa) | Única fuente con textura y pH por punto con API |
 | CONEAT | MGAP | — | Fuente oficial uruguaya; solo informativa |
-| Vegetación | MODIS MOD13Q1 (propuesta) | — | Pendiente (5.4) |
+| Vegetación | MODIS MOD13Q1 (ORNL DAAC) | — (si falla, se avisa) | Única con consulta por punto sin procesar imágenes; tarda 5–40 s, por eso se pide aparte |
 
-Implementado en `backend/app/services/climatology.py` (lluvia y temperatura con respaldo mutuo),
-`soil.py` y `terrain.py`.
+Implementado en `backend/app/services/`: `climatology.py` y `weather.py` (lluvia y temperatura con
+respaldo mutuo), `terrain.py` (pendiente con respaldo SRTM), `soil.py` y `vegetation.py`.
+
+**Funcionamiento ante fallas y velocidad:** cada consulta externa se reintenta una vez (salvo
+SoilGrids, que espera como mucho 8 s, porque cuando se cae no responde). Las respuestas buenas
+quedan en memoria hasta reiniciar el backend; los fallos, solo 5 minutos, para volver a probar al
+rato (`http.py`). Todas las fuentes de una parcela se consultan en paralelo.
 
 ## 4. Consecuencias y pendientes
 
 - La comparación usa **3 estaciones** y el clima del motor es un **promedio de 25 años**; alcanza para
   elegir la fuente, no para validar el modelo (eso es la tarjeta 9.2).
 - CHIRPS e IMERG no se probaron; podrían mejorar la lluvia si se procesan sus rásters.
-- Suelo, pendiente y CONEAT no tienen respaldo: si fallan, la app lo avisa.
+- Suelo, CONEAT y vegetación no tienen respaldo: si fallan, la app lo avisa. SoilGrids se cae seguido.
 - Suelo: falta comparar SoilGrids con análisis de suelo reales o con las cartas de suelos del MGAP.
 
 ## Fuentes
@@ -74,3 +79,4 @@ Implementado en `backend/app/services/climatology.py` (lluvia y temperatura con 
 - SoilGrids: https://soilgrids.org/
 - CONEAT (MGAP): https://dgrn.mgap.gub.uy/arcgis/rest/services/CONEAT
 - MODIS MOD13Q1 (ORNL DAAC): https://modis.ornl.gov/data/modis_webservice.html
+- SRTM 90 m (OpenTopoData): https://www.opentopodata.org/datasets/srtm/

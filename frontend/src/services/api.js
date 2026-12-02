@@ -55,6 +55,9 @@ export const saveField = (body) => request("/fields", body, "PUT");
 /** @param {Api.FieldRequest} body @returns {Promise<Api.ConditionsResponse>} */
 export const getConditions = (body) => request("/conditions", body);
 
+/** @param {Api.FieldRequest} body @returns {Promise<Api.VegetationResponse>} */
+export const getVegetation = (body) => request("/vegetation", body);
+
 /** @param {Api.PlanComparisonRequest} body @returns {Promise<Api.PlanComparisonResponse>} */
 export const comparePlans = (body) => request("/plan-comparisons", body);
 

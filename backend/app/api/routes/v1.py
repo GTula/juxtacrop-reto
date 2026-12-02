@@ -10,6 +10,7 @@ from app.domain import aptitud, generador
 from app.domain.rotacion import check_sequence
 from app.services.climatology import get_climatology
 from app.services.site import plot_site
+from app.services.vegetation import get_ndvi
 from app.schemas import contract as c
 from app.services import mocks
 from app.services.catalog import load_catalog
@@ -69,6 +70,26 @@ def locations_search(q: str = Query(min_length=1, pattern=r"\S")):
 def conditions(request: c.ConditionsRequest):
     validate_field(request)
     return get_conditions(request)
+
+
+@router.post("/vegetation", response_model=c.VegetationResponse)
+def vegetation(request: c.ConditionsRequest):
+    """NDVI de MODIS por parcela. Va aparte de /conditions porque MODIS puede tardar 30 s o más."""
+    validate_field(request)
+    start, end = request.referencePeriod.from_.isoformat(), request.referencePeriod.to.isoformat()
+    areas = [(p.id, shape(p.geometry.model_dump())) for p in request.plots]         or [("field", shape(request.field.model_dump()))]
+    with ThreadPoolExecutor(max_workers=len(areas)) as pool:
+        results = list(pool.map(lambda a: get_ndvi(*a[1].representative_point().coords[0], start, end), areas))
+    plots = []
+    for (plot_id, _), ndvi in zip(areas, results):
+        if ndvi is None:
+            plots.append({"plotId": plot_id, "indicator": None, "reason": "No se pudo consultar MODIS."})
+            continue
+        plots.append({"plotId": plot_id, "monthly": ndvi["monthly"], "indicator": {
+            "plotId": plot_id, "variable": "vegetation", "value": ndvi["mean"], "unit": "NDVI",
+            "source": "MODIS MOD13Q1 (NASA, ORNL DAAC)", "resolution": "250 m",
+            "period": request.referencePeriod, "coverage": ndvi["coverage"]}})
+    return {"plots": plots}
 
 
 @router.post("/plan-comparisons", response_model=c.PlanComparisonResponse)

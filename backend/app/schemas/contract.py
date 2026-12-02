@@ -151,10 +151,40 @@ class MissingIndicator(BaseModel):
     reason: str
 
 
+class PlotSoil(BaseModel):
+    plotId: str
+    soil: "SoilData | None"  # SoilGrids, 250 m
+    coneat: "ConeatData | None"  # MGAP
+
+
 class ConditionsResponse(BaseModel):
     simulated: bool
     indicators: list[Indicator]
     missing: list[MissingIndicator]
+    soils: list[PlotSoil] = Field(default_factory=list)
+    monthly: list["MonthlyClimate"] = Field(default_factory=list)
+
+
+class MonthlyClimate(BaseModel):
+    month: str  # AAAA-MM
+    rainfall: float | None  # mm
+    temperature: float | None  # °C
+
+
+class MonthlyNdvi(BaseModel):
+    month: str
+    ndvi: float
+
+
+class PlotVegetation(BaseModel):
+    plotId: str
+    indicator: Indicator | None
+    reason: str | None = None
+    monthly: list[MonthlyNdvi] = Field(default_factory=list)
+
+
+class VegetationResponse(BaseModel):
+    plots: list[PlotVegetation]
 
 
 class PlotEvaluation(BaseModel):
@@ -338,3 +368,5 @@ class UnavailableResponse(BaseModel):
 
 PlotSuggestions.model_rebuild()
 RotationSuggestionResponse.model_rebuild()
+PlotSoil.model_rebuild()
+ConditionsResponse.model_rebuild()
