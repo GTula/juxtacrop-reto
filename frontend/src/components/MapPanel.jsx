@@ -1,7 +1,8 @@
 import { useId, useState } from "react";
 
-export default function MapPanel({ title, children }) {
-  const [expanded, setExpanded] = useState(true);
+export default function MapPanel({ title, children, expanded: controlledExpanded, onToggle }) {
+  const [open, setOpen] = useState(true);
+  const expanded = controlledExpanded ?? open;
   const contentId = useId();
 
   return (
@@ -11,7 +12,7 @@ export default function MapPanel({ title, children }) {
           className="panel-toggle"
           aria-expanded={expanded}
           aria-controls={contentId}
-          onClick={() => setExpanded(!expanded)}
+          onClick={() => (onToggle ?? setOpen)(!expanded)}
         >
           {title}
           <span aria-hidden="true">{expanded ? "−" : "+"}</span>

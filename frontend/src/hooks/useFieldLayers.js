@@ -13,7 +13,7 @@ const plotStyle = (selected) => ({
 });
 
 // Se arma con nodos y textContent: el nombre lo escribe el usuario
-function label(plot, selected) {
+function label(plot, selected, crop) {
   const box = document.createElement("div");
   box.className = selected ? "plot-tag active" : "plot-tag";
   const name = document.createElement("b");
@@ -21,10 +21,15 @@ function label(plot, selected) {
   const size = document.createElement("small");
   size.textContent = formatHa(areaHa(plot.geometry));
   box.append(name, size);
+  if (crop) {
+    const choice = document.createElement("span");
+    choice.textContent = crop.name;
+    box.append(choice);
+  }
   return L.divIcon({ className: "plot-label", iconSize: null, html: box });
 }
 
-export function useFieldLayers(map, field, plots, selectedId, onSelect) {
+export function useFieldLayers(map, field, plots, selectedId, onSelect, season) {
   useEffect(() => {
     if (!map || !field) return;
     const layer = L.geoJSON(field, {
@@ -39,12 +44,18 @@ export function useFieldLayers(map, field, plots, selectedId, onSelect) {
     const group = L.layerGroup().addTo(map);
     plots.forEach((plot) => {
       const selected = plot.id === selectedId;
-      L.geoJSON(plot.geometry, { style: plotStyle(selected) })
+      const crop = plot.plan?.[season];
+      const style = plotStyle(selected);
+      if (crop) {
+        style.fillColor = "#F2BD55";
+        style.fillOpacity = 0.4;
+      }
+      L.geoJSON(plot.geometry, { style })
         .on("click", () => onSelect(plot.id))
         .addTo(group);
       const [lng, lat] = labelPoint(plot.geometry);
-      L.marker([lat, lng], { icon: label(plot, selected), interactive: false }).addTo(group);
+      L.marker([lat, lng], { icon: label(plot, selected, crop), interactive: false }).addTo(group);
     });
     return () => group.remove();
-  }, [map, plots, selectedId, onSelect]);
+  }, [map, plots, selectedId, onSelect, season]);
 }
