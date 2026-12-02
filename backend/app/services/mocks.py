@@ -1,10 +1,9 @@
 """Respuestas simuladas. Cada función se reemplaza por su implementación real:
-alternativas y comparación (Etapas 6 a 8).
+comparación de planes (Etapa 8).
 """
 
 from app.schemas.contract import (
     PlanComparisonRequest,
-    RotationSuggestionRequest,
 )
 
 SOURCE = "Dato simulado"
@@ -46,32 +45,4 @@ def compare_plans(request: PlanComparisonRequest) -> dict:
         "scenario": request.scenario,
         "evaluations": evaluations,
         "differences": differences,
-    }
-
-
-def suggest_rotations(request: RotationSuggestionRequest) -> dict:
-    options = [
-        ("alt-1", "Trigo y soja", "wheat", "soybean"),
-        ("alt-2", "Vicia y maíz", "vetch", "corn"),
-        ("alt-3", "Cebada y sorgo", "barley", "sorghum"),
-    ]
-    return {
-        "simulated": True,
-        "alternatives": [
-            {
-                "id": option_id,
-                "name": name,
-                "assignments": [
-                    {"plotId": plot.id, "season": season, "crop": crop}
-                    for plot in request.plots
-                    for season, crop in (("2027-winter", winter), ("2027-summer", summer))
-                ],
-                "reason": "Alternativa de ejemplo",
-                "evidence": [{"statement": "Evidencia de ejemplo", "value": "—", "source": SOURCE}],
-                "benefits": ["Beneficio de ejemplo"],
-                "risks": ["Riesgo de ejemplo"],
-                "gaps": ["Todavía no se analizan datos reales"],
-            }
-            for option_id, name, winter, summer in options
-        ],
     }

@@ -68,29 +68,28 @@ def get_conditions(request: ConditionsRequest) -> dict:
             reason = "No se pudo consultar NASA POWER." if weather_failed else "NASA POWER no devolvió datos para el período."
             missing.append((variable, reason))
 
-    slope = mean_slope(field)
-    if slope is None:
-        if weather_failed:
-            raise DependencyUnavailable("source_unavailable", "No se pudo consultar NASA POWER ni Open-Meteo.")
-        missing.append(("slope", "No se pudo obtener la elevación de Open-Meteo."))
-    else:
-        indicators.append({
-            "variable": "slope",
-            "value": slope,
-            "unit": "%",
-            "source": "Copernicus DEM GLO-90 (Open-Meteo)",
-            "resolution": "90 m",
-            "period": None,
-            "coverage": 1.0,
-        })
+    # El clima es común a todo el campo (celda de 0,5°); la pendiente se calcula para cada parcela.
+    areas = [(plot.id, shape(plot.geometry.model_dump())) for plot in request.plots] or [("field", field)]
+    slopes = {plot_id: mean_slope(area) for plot_id, area in areas}
+    if all(value is None for value in slopes.values()) and weather_failed:
+        raise DependencyUnavailable("source_unavailable", "No se pudo consultar NASA POWER ni Open-Meteo.")
 
-    # Se conserva el contrato por parcela. Los valores corresponden al entorno común del campo.
-    plot_ids = [plot.id for plot in request.plots] or ["field"]
-    return {
-        "simulated": False,
-        "indicators": [{"plotId": plot_id, **item} for plot_id in plot_ids for item in indicators],
-        "missing": [
-            {"plotId": plot_id, "variable": variable, "reason": reason}
-            for plot_id in plot_ids for variable, reason in missing
-        ],
-    }
+    result_indicators, result_missing = [], []
+    for plot_id, _ in areas:
+        result_indicators += [{"plotId": plot_id, **item} for item in indicators]
+        result_missing += [{"plotId": plot_id, "variable": v, "reason": r} for v, r in missing]
+        if slopes[plot_id] is None:
+            result_missing.append({"plotId": plot_id, "variable": "slope",
+                                   "reason": "No se pudo obtener la elevación de Open-Meteo."})
+        else:
+            result_indicators.append({
+                "plotId": plot_id,
+                "variable": "slope",
+                "value": slopes[plot_id],
+                "unit": "%",
+                "source": "Copernicus DEM GLO-90 (Open-Meteo)",
+                "resolution": "90 m",
+                "period": None,
+                "coverage": 1.0,
+            })
+    return {"simulated": False, "indicators": result_indicators, "missing": result_missing}

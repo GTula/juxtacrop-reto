@@ -1,0 +1,8 @@
+{
+  "description": "Generador de rotaciones. Método en docs/requisitos/generador-rotaciones.md. Valores provisorios hasta la revisión con experto (tarjeta 6.5).",
+  "horizonSeasons": 6,
+  "beamWidth": 40,
+  "perStrategy": 10,
+  "alternatives": 3,
+  "minDifferentSeasons": 3
+}

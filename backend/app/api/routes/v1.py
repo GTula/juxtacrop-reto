@@ -1,12 +1,15 @@
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, model_validator
 
+from concurrent.futures import ThreadPoolExecutor
+
 from shapely.geometry import shape
 
 from app.core.errors import InvalidInput
-from app.domain import aptitud
+from app.domain import aptitud, generador
 from app.domain.rotacion import check_sequence
 from app.services.climatology import get_climatology
+from app.services.site import plot_site
 from app.schemas import contract as c
 from app.services import mocks
 from app.services.catalog import load_catalog
@@ -91,8 +94,8 @@ def rotation_checks(request: c.RotationCheckRequest):
     }
 
 
-@router.post("/suitability", response_model=c.SuitabilityResponse)
-def suitability(request: c.SuitabilityRequest):
+def _field_context(request) -> tuple[dict, dict, list[dict]]:
+    """Validación, clima del campo, historial por parcela y datos propios de cada parcela."""
     plot_ids = {plot.id for plot in request.plots}
     if len(plot_ids) != len(request.plots):
         raise InvalidInput("duplicate_plot_id", "plots", "Identificador de parcela repetido")
@@ -100,27 +103,52 @@ def suitability(request: c.SuitabilityRequest):
     point = shape(request.field.model_dump()).representative_point()
     climate = get_climatology(point.x, point.y)
     history = {item.plotId: [(e.season, e.crop) for e in item.entries] for item in request.history}
-    config = aptitud.load_config()
+    with ThreadPoolExecutor(max_workers=min(8, len(request.plots))) as pool:
+        sites = list(pool.map(lambda plot: plot_site(plot.geometry.model_dump()), request.plots))
+    return climate, history, sites
+
+
+COMMON_GAPS = [
+    "La pendiente se informa pero no puntúa: para eso hay que estimar la erosión con USLE/RUSLE, "
+    "como exige el MGAP en los planes de uso.",
+    "El drenaje del suelo no entra en el puntaje (SoilGrids no lo da).",
+    "El clima es el promedio de 25 años: no considera años secos o húmedos (eso es la etapa 7).",
+]
+
+
+@router.post("/suitability", response_model=c.SuitabilityResponse)
+def suitability(request: c.SuitabilityRequest):
+    climate, history, sites = _field_context(request)
     return {
         "season": request.season,
         "climateSource": f"NASA POWER, climatología mensual ({climate['period']})",
         "plots": [
             {"plotId": plot.id,
-             "crops": aptitud.rank(request.season, history[plot.id], climate, request.constraints.irrigation)}
-            for plot in request.plots
+             "site": site,
+             "crops": aptitud.rank(request.season, history[plot.id], climate,
+                                   request.constraints.irrigation, site["soil"])}
+            for plot, site in zip(request.plots, sites)
         ],
-        "gaps": [
-            "Sin datos de suelo (textura, pH, carbono): todavía no entran en el puntaje.",
-            "La pendiente todavía no entra en el puntaje. El MGAP exige que la erosión estimada no supere "
-            "la tolerancia del suelo.",
-            "El clima es el promedio de 25 años: no considera años secos o húmedos (eso es la etapa 7).",
-        ],
-        "sources": list(config["sources"].values()),
+        "gaps": COMMON_GAPS,
+        "sources": list(aptitud.load_config()["sources"].values()),
     }
 
 
 @router.post("/rotation-suggestions", response_model=c.RotationSuggestionResponse)
 def rotation_suggestions(request: c.RotationSuggestionRequest):
-    validate_field(request)
-    validate_history(request.history, {plot.id for plot in request.plots})
-    return mocks.suggest_rotations(request)
+    climate, history, sites = _field_context(request)
+    start = request.startSeason or generador.next_season()
+    return {
+        "simulated": False,
+        "startSeason": start,
+        "climateSource": f"NASA POWER, climatología mensual ({climate['period']})",
+        "plots": [
+            {"plotId": plot.id,
+             "site": site,
+             "alternatives": generador.generate(history[plot.id], climate, site["soil"],
+                                                request.constraints.irrigation, start)}
+            for plot, site in zip(request.plots, sites)
+        ],
+        "gaps": COMMON_GAPS + ["Las prioridades del productor todavía no cambian el resultado (tarjeta 8.2)."],
+        "sources": list(aptitud.load_config()["sources"].values()),
+    }

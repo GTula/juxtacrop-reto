@@ -1,9 +1,11 @@
 {
   "description": "Motor de aptitud (tarjeta 6.3). Método y fuentes en docs/requisitos/motor-aptitud.md. Los pesos y umbrales son provisorios hasta la revisión con experto (tarjeta 6.5).",
   "weights": {
-    "climate": 0.7,
+    "environment": 0.7,
     "rotation": 0.3
   },
+  "slopeValidatedMaxPercent": 9,
+  "slopeNote": "La erosión con USLE/RUSLE está validada experimentalmente en Uruguay para pendientes de 0 a 9 % (DINACEA, 2022).",
   "rotation": {
     "start": 100,
     "alert": -50,
@@ -34,6 +36,21 @@
       "name": "NASA POWER, climatología mensual 2001–2025",
       "url": "https://power.larc.nasa.gov/",
       "local": false
+    },
+    "soilgrids": {
+      "name": "ISRIC SoilGrids 2.0 (textura, pH y carbono, 250 m)",
+      "url": "https://soilgrids.org/",
+      "local": false
+    },
+    "coneat": {
+      "name": "MGAP, índices y grupos CONEAT",
+      "url": "https://dgrn.mgap.gub.uy/arcgis/rest/services/CONEAT",
+      "local": true
+    },
+    "dinacea-erosion": {
+      "name": "Ministerio de Ambiente (DINACEA), análisis del modelo USLE/RUSLE, 2022",
+      "url": "https://www.ambiente.gub.uy/oan/wp-content/uploads/2023/03/IRN-ID-1-04-DINACEA-Informe-Analisis-Sensibilidad-Distintas-Variables-Entrada-Modelo-Analisis-Incertidumbre-Resultados-Entregable1-2022.pdf",
+      "local": true
     },
     "mgap-planes-uso": {
       "name": "MGAP, Planes de uso y manejo de suelos",

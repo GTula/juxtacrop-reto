@@ -93,6 +93,35 @@ def climate_score(crop_id: str, planting: dict, climate: dict, irrigation: bool)
     }
 
 
+# ---------- Suelo (EcoCrop: pH y textura) ----------
+
+TEXTURE_NAMES = {"light": "arenosa", "medium": "franca", "heavy": "arcillosa", "organic": "orgánica"}
+
+
+def soil_score(crop_id: str, soil: dict | None) -> dict | None:
+    """pH con la misma rampa de EcoCrop; textura fuera del rango aceptable de EcoCrop = 0."""
+    if soil is None:
+        return None
+    crop = _crops()[crop_id]
+    ph, texture = crop["ph"], crop["texture"]
+    ph_score = ramp(soil["ph"], ph["min"], (ph["optimalMin"] + ph["optimalMax"]) / 2, ph["max"])
+    reasons = [f"pH del suelo {soil['ph']}; óptimo del cultivo {ph['optimalMin']}–{ph['optimalMax']}."]
+    name = TEXTURE_NAMES[soil["texture"]]
+    if soil["texture"] not in texture["range"]:
+        texture_score = 0.0
+        reasons.append(f"Suelo de textura {name} ({soil['clay']:.0f} % de arcilla): fuera de lo que tolera el cultivo.")
+    else:
+        texture_score = 100.0
+        if soil["texture"] not in texture["optimal"]:
+            reasons.append(f"Suelo de textura {name}: aceptable, pero no la ideal para el cultivo.")
+    return {
+        "score": round(min(ph_score, texture_score)),
+        "ph": {"value": soil["ph"], "score": round(ph_score)},
+        "texture": {"value": soil["texture"], "score": round(texture_score)},
+        "reasons": reasons,
+    }
+
+
 # ---------- Rotación (reglas 4.3) ----------
 
 def rotation_score(entries: list[tuple[str, str]], season: str, crop_id: str) -> dict:
@@ -132,7 +161,7 @@ def candidates(season: str) -> list[tuple[str, dict]]:
 
 
 def evaluate(crop_id: str, season: str, entries: list[tuple[str, str]], climate: dict,
-             irrigation: bool = False) -> dict:
+             irrigation: bool = False, soil: dict | None = None) -> dict:
     by_season = dict(entries)
     previous_season = season_id(season_index(season) - 1)
     previous = by_season.get(previous_season)
@@ -152,14 +181,19 @@ def evaluate(crop_id: str, season: str, entries: list[tuple[str, str]], climate:
     planting = fit.planting
 
     climate_part = climate_score(crop_id, planting, climate, irrigation)
+    soil_part = soil_score(crop_id, soil)
     rotation_part = rotation_score(entries, season, crop_id)
+    # Como en EcoCrop, el ambiente vale lo que su factor más limitante (clima o suelo)
+    environment = min(climate_part["score"], soil_part["score"]) if soil_part else climate_part["score"]
     weights = load_config()["weights"]
-    score = round(weights["climate"] * climate_part["score"] + weights["rotation"] * rotation_part["score"])
-    if climate_part["score"] == 0:
+    score = round(weights["environment"] * environment + weights["rotation"] * rotation_part["score"])
+    if environment == 0:
         score = 0  # EcoCrop: fuera de los límites absolutos el cultivo no es apto, por más rotación que tenga
+    if soil_part is None:
+        gaps.append("Sin datos de suelo para esta parcela: el puntaje no considera pH ni textura.")
 
     if not planting["verified"]:
-        gaps.append("Las fechas de siembra de este cultivo no tienen fuente uruguaya verificada.")
+        gaps.append(f"Las fechas de siembra de {_name(crop_id, False)} no tienen fuente uruguaya verificada.")
     return {
         "crop": crop_id,
         "fits": True,
@@ -167,16 +201,18 @@ def evaluate(crop_id: str, season: str, entries: list[tuple[str, str]], climate:
         "score": score,
         "light": _light(score),
         "climate": climate_part,
+        "soil": soil_part,
         "rotation": {"score": rotation_part["score"],
                      "findings": [{"severity": f["severity"], "title": f["title"]} for f in rotation_part["findings"]]},
-        "reasons": climate_part["reasons"] + [f["title"] for f in rotation_part["findings"]],
+        "reasons": climate_part["reasons"] + (soil_part["reasons"] if soil_part else [])
+                   + [f["title"] for f in rotation_part["findings"]],
         "gaps": gaps,
     }
 
 
 def _discarded(crop_id: str, reason: str) -> dict:
     return {"crop": crop_id, "fits": False, "planting": None, "score": None, "light": None,
-            "climate": None, "rotation": None, "reasons": [reason], "gaps": []}
+            "climate": None, "soil": None, "rotation": None, "reasons": [reason], "gaps": []}
 
 
 def _light(score: int) -> str:
@@ -184,6 +220,7 @@ def _light(score: int) -> str:
     return "green" if score >= lights["green"] else "yellow" if score >= lights["yellow"] else "red"
 
 
-def rank(season: str, entries: list[tuple[str, str]], climate: dict, irrigation: bool = False) -> list[dict]:
-    results = [evaluate(crop_id, season, entries, climate, irrigation) for crop_id, _ in candidates(season)]
+def rank(season: str, entries: list[tuple[str, str]], climate: dict, irrigation: bool = False,
+         soil: dict | None = None) -> list[dict]:
+    results = [evaluate(crop_id, season, entries, climate, irrigation, soil) for crop_id, _ in candidates(season)]
     return sorted(results, key=lambda r: (not r["fits"], -(r["score"] or 0)))

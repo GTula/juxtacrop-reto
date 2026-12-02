@@ -110,9 +110,13 @@ class SuitabilityRequest(BaseModel):
     constraints: Constraints = Field(default_factory=Constraints)
 
 
-class RotationSuggestionRequest(FieldRequest):
+class RotationSuggestionRequest(BaseModel):
+    field: Polygon
+    plots: list[Plot] = Field(min_length=1)
     history: list[PlotHistory]
-    priorities: list[Priority] = Field(default_factory=list)
+    # Primera temporada del plan; si falta, la próxima que todavía se puede planificar
+    startSeason: str | None = Field(default=None, pattern=SEASON_PATTERN)
+    priorities: list[Priority] = Field(default_factory=list)  # todavía no se usan (tarjeta 8.2)
     constraints: Constraints = Field(default_factory=Constraints)
 
 
@@ -184,10 +188,19 @@ class Evidence(BaseModel):
     source: str
 
 
+class PlannedSeason(BaseModel):
+    season: str
+    crop: str
+    planting: Literal["winter", "first", "second", "cover", "pasture"]
+    score: int | None
+
+
 class Alternative(BaseModel):
     id: str
     name: str
-    assignments: list[Assignment]
+    score: int = Field(ge=0, le=100)
+    light: Literal["green", "yellow", "red"]
+    assignments: list[PlannedSeason]
     reason: str
     evidence: list[Evidence]
     benefits: list[str]
@@ -195,9 +208,19 @@ class Alternative(BaseModel):
     gaps: list[str]
 
 
+class PlotSuggestions(BaseModel):
+    plotId: str
+    site: "PlotSite"
+    alternatives: list[Alternative]
+
+
 class RotationSuggestionResponse(BaseModel):
     simulated: bool
-    alternatives: list[Alternative]
+    startSeason: str
+    climateSource: str
+    plots: list[PlotSuggestions]
+    gaps: list[str]
+    sources: list["SourceRef"]
 
 
 class SourceRef(BaseModel):
@@ -240,6 +263,13 @@ class ClimatePart(BaseModel):
     reasons: list[str]
 
 
+class SoilPart(BaseModel):
+    score: int
+    ph: ClimateFactor
+    texture: dict  # {value: light|medium|heavy|organic, score}
+    reasons: list[str]
+
+
 class RotationPart(BaseModel):
     score: int
     findings: list[dict]  # {severity, title}
@@ -252,13 +282,38 @@ class CropSuitability(BaseModel):
     score: int | None = Field(default=None, ge=0, le=100)
     light: Literal["green", "yellow", "red"] | None
     climate: ClimatePart | None
+    soil: SoilPart | None = None
     rotation: RotationPart | None
     reasons: list[str]
     gaps: list[str]
 
 
+class SoilData(BaseModel):
+    clay: float
+    sand: float
+    silt: float
+    ph: float
+    organicCarbon: float | None
+    texture: Literal["light", "medium", "heavy", "organic"]
+
+
+class ConeatData(BaseModel):
+    index: int | None  # 100 = productividad media del país (ganadería)
+    padron: str | None
+    department: str | None
+    group: str | None
+
+
+class PlotSite(BaseModel):
+    slope: float | None  # %
+    soil: SoilData | None
+    coneat: ConeatData | None
+    notes: list[str]
+
+
 class PlotSuitability(BaseModel):
     plotId: str
+    site: PlotSite
     crops: list[CropSuitability]
 
 
@@ -279,3 +334,7 @@ class InvalidInputResponse(BaseModel):
 class UnavailableResponse(BaseModel):
     code: str
     detail: str
+
+
+PlotSuggestions.model_rebuild()
+RotationSuggestionResponse.model_rebuild()

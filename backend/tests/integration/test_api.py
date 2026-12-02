@@ -195,14 +195,6 @@ def test_plan_comparison_rejects_invalid_input(change, code):
     assert_invalid(post("plan-comparisons", request), code)
 
 
-def test_rotation_suggestions():
-    request = {**FIELD_REQUEST, "history": HISTORY, "priorities": ["water"]}
-    response = post("rotation-suggestions", request)
-    assert response.status_code == 200, response.text
-    alternatives = response.json()["alternatives"]
-    assert len({tuple(a["crop"] for a in alt["assignments"]) for alt in alternatives}) >= 3
-
-
 def test_dependency_failure_returns_503(monkeypatch):
     def fail(*args, **kwargs):
         raise httpx.ReadTimeout("timeout")
@@ -301,3 +293,29 @@ def test_suitability_returns_503_when_power_fails(monkeypatch):
     request = {"field": FIELD_REQUEST["field"], "plots": FIELD_REQUEST["plots"],
                "history": HISTORY, "season": "2026-summer"}
     assert post("suitability", request).status_code == 503
+
+
+def test_rotation_suggestions_returns_three_year_plans_per_plot(climatology):
+    request = {
+        "field": FIELD_REQUEST["field"],
+        "plots": FIELD_REQUEST["plots"],
+        "history": [
+            {"plotId": "p1", "status": "known", "entries": [{"season": "2026-winter", "crop": "wheat"}]},
+            {"plotId": "p2", "status": "unknown", "entries": []},
+        ],
+        "startSeason": "2026-summer",
+        "priorities": ["water"],
+    }
+    response = post("rotation-suggestions", request)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["simulated"] is False and body["startSeason"] == "2026-summer"
+    for plot in body["plots"]:
+        alternatives = plot["alternatives"]
+        assert 1 <= len(alternatives) <= 3
+        for alt in alternatives:
+            assert len(alt["assignments"]) == 6
+            assert alt["reason"] and alt["evidence"] and 0 <= alt["score"] <= 100
+    # Después del trigo, el verano tiene que ser de segunda
+    first = body["plots"][0]["alternatives"][0]["assignments"][0]
+    assert first["season"] == "2026-summer" and first["planting"] == "second"

@@ -15,9 +15,12 @@ razones. Es la base del generador de rotaciones (6.4) y de la comparación de pl
 | **Clima: temperatura** | Temperatura media de los meses del ciclo (de la siembra a la cosecha, según el calendario). Puntaje EcoCrop: 0 fuera de los límites absolutos del cultivo, 100 en el punto medio del rango óptimo, rampa lineal entre ambos | Método EcoCrop de OpenCLIM [1] (fórmula para promedios); parámetros de FAO EcoCrop [2]; clima: NASA POWER, climatología mensual 2001–2025 [3] | ✅ |
 | **Clima: lluvia** | Lluvia total de los meses del ciclo, con la misma rampa entre los límites absolutos (EcoCrop RMIN, RMAX) y el punto medio del óptimo | Igual que la temperatura | ✅ |
 | **Clima: combinación** | El menor de los dos puntajes ("the minimum of the two scores", OpenCLIM) | [1] | ✅ |
+| **Suelo: pH** | pH de 0 a 30 cm de la parcela, con la misma rampa de EcoCrop entre el pH mínimo, el punto medio del óptimo y el máximo del cultivo | Parámetros de FAO EcoCrop [2] (PHMIN, PHOPMN, PHOPMX, PHMAX); suelo: SoilGrids 250 m [5] | ✅ datos · ⚪ aplicar la rampa al pH es extensión nuestra (OpenCLIM solo usa clima) |
+| **Suelo: textura** | Si la textura de la parcela (arenosa, franca o arcillosa) está fuera de las que tolera el cultivo, el suelo da 0. Si es aceptable pero no ideal, se avisa | EcoCrop TEXTR y TEXT [2] (OpenCLIM las usa como máscara [1]); textura: SoilGrids [5], clasificada con el triángulo textural USDA | ✅ / ⚪ la equivalencia arenosa = light, franca = medium, arcillosa = heavy es nuestra (FAO las describe así) |
+| **Ambiente** | El menor entre clima y suelo, igual que EcoCrop combina temperatura y lluvia | [1] | ✅ |
 | **Riego** | Si el cultivo necesita riego (arroz) y la parcela tiene riego, la lluvia no limita (100) | Catálogo (`needsIrrigation`) | — |
 | **Rotación (4.3)** | Parte de 100 y suma los avisos que genera poner ese cultivo ahí: alerta −50, aviso −25, positivo +10 | Reglas del 4.3, ver [reglas-rotacion.md](reglas-rotacion.md) | ✅ reglas · ⚪ pesos |
-| **Puntaje final** | 70 % clima + 30 % rotación. Si el clima da 0 (fuera de los límites absolutos), el total es 0 | Ajuste propio | ⚪ |
+| **Puntaje final** | 70 % ambiente + 30 % rotación. Si el ambiente da 0 (fuera de los límites absolutos), el total es 0 | Ajuste propio | ⚪ |
 | **Semáforo** | Verde ≥ 70, amarillo ≥ 40, rojo < 40 | Ajuste propio | ⚪ |
 
 ## 2. Diferencias con el EcoCrop original (y por qué)
@@ -36,13 +39,30 @@ razones. Es la base del generador de rotaciones (6.4) y de la comparación de pl
 
 ## 3. Qué no entra todavía en el puntaje
 
-- **Suelo** (textura, pH, carbono): no hay datos (tarjeta 5.4).
-- **Pendiente:** se informa en las condiciones del campo, pero no puntúa. Para usarla bien hay que
-  estimar la erosión con RUSLE, que es lo que exige el MGAP en los Planes de Uso [4].
+- **Pendiente:** se calcula **por parcela** y se informa, pero no puntúa. Para usarla bien hay que
+  estimar la erosión con USLE/RUSLE (lo que exige el MGAP en los Planes de Uso [4]), y para eso
+  faltan el factor C de cada cultivo y el factor K y la tolerancia de cada suelo, que están en las
+  tablas internas del programa EROSION 6.0. Si la pendiente pasa de 9 %, se avisa: es el límite del
+  rango en que la erosión está validada experimentalmente en Uruguay [6].
+- **CONEAT:** se muestra el índice del padrón y el grupo de suelos de cada parcela (MGAP [7]), pero no
+  puntúa: el índice mide la productividad para ganadería (carne y lana), no la aptitud para cultivos.
+- **Drenaje y profundidad del suelo:** EcoCrop los tiene, pero SoilGrids no da drenaje.
+- **Carbono orgánico:** se informa; EcoCrop no tiene un rango para usarlo.
 - **Años secos o húmedos:** el clima es el promedio de 25 años; los escenarios son la etapa 7.
 - **Prioridades del productor:** la tarjeta 8.2 va a cambiar los pesos según lo que elija.
 
-## 4. Ejemplo real
+## 4. Qué cambia entre parcelas
+
+- **Clima:** igual para todas las parcelas del campo y para campos cercanos (celda de unos 50 km).
+- **Suelo (pH y textura), pendiente y CONEAT:** propios de cada parcela.
+- **Historial:** propio de cada parcela.
+
+Ejemplo: dos parcelas vecinas en Río Negro, invierno 2027. La que viene de maíz tiene el trigo en
+68 (aviso por rastrojo de maíz); la otra, sin historial, en 76. En las dos la alfalfa da 0 porque
+SoilGrids estima un suelo arcilloso (41 % de arcilla) y EcoCrop dice que la alfalfa no tolera
+texturas pesadas. Los grupos CONEAT son distintos (03.52 y 11.5).
+
+## 5. Ejemplo real (solo clima y rotación, sin datos de suelo)
 
 Campo en Río Negro, verano 2026/27, después de soja (verano 2025/26) y trigo (invierno 2026):
 
@@ -59,3 +79,7 @@ Campo en Río Negro, verano 2026/27, después de soja (verano 2025/26) y trigo (
 2. FAO, base de datos EcoCrop: https://gaez.fao.org/pages/ecocrop
 3. NASA POWER, climatología mensual: https://power.larc.nasa.gov/
 4. MGAP, Planes de uso y manejo de suelos: https://www.gub.uy/ministerio-ganaderia-agricultura-pesca/politicas-y-gestion/planes-uso-manejo-suelos
+5. ISRIC, SoilGrids 2.0 (servicio de mapas WCS): https://soilgrids.org/
+6. Ministerio de Ambiente (DINACEA), análisis del modelo USLE/RUSLE, 2022 ("rango de pendientes validados experimentalmente en Uruguay", 0–9 %): https://www.ambiente.gub.uy/oan/wp-content/uploads/2023/03/IRN-ID-1-04-DINACEA-Informe-Analisis-Sensibilidad-Distintas-Variables-Entrada-Modelo-Analisis-Incertidumbre-Resultados-Entregable1-2022.pdf
+7. MGAP, servicio de índices y grupos CONEAT: https://dgrn.mgap.gub.uy/arcgis/rest/services/CONEAT
+8. MGAP, "Consulta de índices y grupos de suelo CONEAT" (qué mide el índice): https://www.gub.uy/ministerio-ganaderia-agricultura-pesca/sites/ministerio-ganaderia-agricultura-pesca/files/2021-06/Consulta%20CONEAT_0.pdf

@@ -58,8 +58,13 @@ export interface PlanComparisonRequest extends FieldRequest {
   scenario: Scenario;
 }
 
-export interface RotationSuggestionRequest extends FieldRequest {
+export interface RotationSuggestionRequest {
+  field: Polygon;
+  plots: Plot[];
   history: PlotHistory[];
+  /** Primera temporada del plan; si falta, la próxima que todavía se puede planificar */
+  startSeason?: Season;
+  /** Todavía no cambian el resultado (tarjeta 8.2) */
   priorities?: Priority[];
   constraints?: { irrigation?: boolean; specializedMachinery?: boolean; livestock?: boolean };
 }
@@ -109,15 +114,33 @@ export interface CropSuitability {
     rainfall: { value: number; score: number };
     reasons: string[];
   } | null;
+  soil: {
+    score: number;
+    ph: { value: number; score: number };
+    texture: { value: SoilTexture; score: number };
+    reasons: string[];
+  } | null;
   rotation: { score: number; findings: { severity: RotationFinding["severity"]; title: string }[] } | null;
   reasons: string[];
   gaps: string[];
 }
 
+export type SoilTexture = "light" | "medium" | "heavy" | "organic";
+
+export interface PlotSite {
+  /** % */
+  slope: number | null;
+  /** SoilGrids 0–30 cm: textura en %, carbono orgánico en g/kg */
+  soil: { clay: number; sand: number; silt: number; ph: number; organicCarbon: number | null; texture: SoilTexture } | null;
+  /** index: 100 = productividad media del país (ganadería) */
+  coneat: { index: number | null; padron: string | null; department: string | null; group: string | null } | null;
+  notes: string[];
+}
+
 export interface SuitabilityResponse {
   season: Season;
   climateSource: string;
-  plots: { plotId: string; crops: CropSuitability[] }[];
+  plots: { plotId: string; site: PlotSite; crops: CropSuitability[] }[];
   gaps: string[];
   sources: RotationFinding["sources"];
 }
@@ -132,6 +155,10 @@ export interface Crop {
   annualRainfallMm: { min: number; max: number };
   /** EcoCrop RMIN y RMAX */
   rainfallAbsoluteMm: { min: number; max: number };
+  /** EcoCrop PHMIN, PHOPMN, PHOPMX, PHMAX */
+  ph: { min: number; optimalMin: number; optimalMax: number; max: number };
+  /** EcoCrop TEXT (óptimas) y TEXTR (aceptables) */
+  texture: { optimal: SoilTexture[]; range: SoilTexture[] };
   waterUseMm: number;
   cycleDays: { min: number; max: number };
   nitrogenFixation: 0 | 1 | 2;
@@ -177,16 +204,25 @@ export interface PlanComparisonResponse {
   differences: { plotId: string; scoreDelta: number | null; factors: string[] }[];
 }
 
+export interface RotationAlternative {
+  id: string;
+  name: string;
+  /** Puntaje medio de las temporadas, 0 a 100 */
+  score: number;
+  light: "green" | "yellow" | "red";
+  assignments: { season: Season; crop: string; planting: NonNullable<CropSuitability["planting"]>; score: number | null }[];
+  reason: string;
+  evidence: { statement: string; value: string; source: string }[];
+  benefits: string[];
+  risks: string[];
+  gaps: string[];
+}
+
 export interface RotationSuggestionResponse {
   simulated: boolean;
-  alternatives: {
-    id: string;
-    name: string;
-    assignments: Assignment[];
-    reason: string;
-    evidence: { statement: string; value: string; source: string }[];
-    benefits: string[];
-    risks: string[];
-    gaps: string[];
-  }[];
+  startSeason: Season;
+  climateSource: string;
+  plots: { plotId: string; site: PlotSite; alternatives: RotationAlternative[] }[];
+  gaps: string[];
+  sources: RotationFinding["sources"];
 }
