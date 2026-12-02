@@ -124,7 +124,7 @@ export default function RotationPlansDialog({ field, plot, onClose }) {
                   <li key={e.statement}><span>{e.statement}</span><strong>{e.value}</strong></li>
                 ))}
               </ul>
-              <small>Cada temporada se puntúa con el clima (NASA POWER), el suelo (SoilGrids) y los rangos de cada
+              <small>Cada temporada se puntúa con el clima (lluvia de NASA POWER, temperatura de ERA5), el suelo (SoilGrids) y los rangos de cada
                 cultivo (FAO EcoCrop), más las reglas de rotación.</small>
               {alt.gaps.length > 0 && (
                 <>

@@ -33,8 +33,13 @@
       "local": false
     },
     "power-climatology": {
-      "name": "NASA POWER, climatología mensual 2001–2025",
+      "name": "NASA POWER, lluvia mensual 2001–2025",
       "url": "https://power.larc.nasa.gov/",
+      "local": false
+    },
+    "era5": {
+      "name": "ERA5 (ECMWF) vía Open-Meteo, temperatura mensual 2001–2025",
+      "url": "https://open-meteo.com/en/docs/historical-weather-api",
       "local": false
     },
     "soilgrids": {

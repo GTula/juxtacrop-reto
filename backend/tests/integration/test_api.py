@@ -319,3 +319,17 @@ def test_rotation_suggestions_returns_three_year_plans_per_plot(climatology):
     # Después del trigo, el verano tiene que ser de segunda
     first = body["plots"][0]["alternatives"][0]["assignments"][0]
     assert first["season"] == "2026-summer" and first["planting"] == "second"
+
+
+def test_climatology_prefers_era5_for_temperature_and_power_for_rain(monkeypatch):
+    from app.services import climatology as service
+    service._fetch.cache_clear()
+    monkeypatch.setattr(service, "_power", lambda lon, lat: {"temperature": [10.0] * 12, "rainfall": [100.0] * 12})
+    monkeypatch.setattr(service, "_era5", lambda lon, lat: {"temperature": [11.0] * 12, "rainfall": [90.0] * 12})
+    both = service.get_climatology(-57.7, -32.7)
+    assert both["temperature"][0] == 11.0 and both["rainfall"][0] == 100.0
+    service._fetch.cache_clear()
+    monkeypatch.setattr(service, "_era5", lambda lon, lat: None)
+    backup = service.get_climatology(-57.7, -32.7)
+    assert backup["temperature"][0] == 10.0 and backup["sources"]["temperature"] == "NASA POWER (respaldo)"
+    service._fetch.cache_clear()

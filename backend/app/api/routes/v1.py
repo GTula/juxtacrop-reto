@@ -121,7 +121,7 @@ def suitability(request: c.SuitabilityRequest):
     climate, history, sites = _field_context(request)
     return {
         "season": request.season,
-        "climateSource": f"NASA POWER, climatología mensual ({climate['period']})",
+        "climateSource": f"Climatología mensual {climate['period']}",
         "plots": [
             {"plotId": plot.id,
              "site": site,
@@ -141,7 +141,7 @@ def rotation_suggestions(request: c.RotationSuggestionRequest):
     return {
         "simulated": False,
         "startSeason": start,
-        "climateSource": f"NASA POWER, climatología mensual ({climate['period']})",
+        "climateSource": f"Climatología mensual {climate['period']}",
         "plots": [
             {"plotId": plot.id,
              "site": site,
