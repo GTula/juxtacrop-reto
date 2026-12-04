@@ -173,3 +173,44 @@ PLANTING_NAMES = {
     "cover": "cobertura",
     "pasture": "pastura",
 }
+
+
+def evaluate_plan(history: list[tuple[str, str]], plan: list[tuple[str, str | None]], climate: dict,
+                  soil: dict | None = None, irrigation: bool = False) -> dict:
+    """Evalúa un plan armado o modificado por el productor, temporada por temporada.
+
+    Para cada temporada devuelve la evaluación del cultivo elegido y el ranking de opciones
+    (teniendo en cuenta lo elegido antes), para poder explicar cada cambio al momento.
+    `plan` es [(temporada, cultivo o None)] en orden.
+    """
+    first = season_index(plan[0][0]) if plan else 0
+    history = [(s, c) for s, c in history if season_index(s) < first]
+    chosen: list[tuple[str, str]] = []
+    seasons = []
+    for season, crop in plan:
+        entries = history + chosen
+        options = aptitud.rank(season, entries, climate, irrigation, soil)
+        pick = None
+        if crop:
+            pick = next((o for o in options if o["crop"] == crop), None) \
+                or aptitud.evaluate(crop, season, entries, climate, irrigation, soil)
+            chosen.append((season, crop))
+        seasons.append({"season": season, "chosen": pick, "options": options})
+
+    scores = [s["chosen"]["score"] for s in seasons if s["chosen"] and s["chosen"]["fits"]]
+    score = round(mean(scores)) if scores else None
+    findings = [
+        f for f in check_sequence(history + chosen)
+        if any(s in f["seasons"] for s, _ in chosen) and f["rule"] != "insufficientHistory"
+    ]
+    blocked = [s for s in seasons if s["chosen"] and not s["chosen"]["fits"]]
+    return {
+        "seasons": seasons,
+        "score": score,
+        "light": aptitud._light(score) if score is not None else None,
+        "benefits": list(dict.fromkeys(f["title"] for f in findings if f["severity"] == "positive")),
+        "risks": list(dict.fromkeys(
+            [f["title"] for f in findings if f["severity"] in ("alert", "warning")]
+            + [f"{season_label(s['season']).capitalize()}: {s['chosen']['reasons'][0]}" for s in blocked])),
+        "empty": [s["season"] for s in seasons if s["chosen"] is None],
+    }

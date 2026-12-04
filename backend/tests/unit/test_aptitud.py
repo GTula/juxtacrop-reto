@@ -91,3 +91,14 @@ def test_a_pasture_is_not_resown_right_after_it_ends():
                ("2026-winter", "redclover"), ("2026-summer", "redclover")]
     result = evaluate("redclover", "2027-winter", entries, CLIMATE)
     assert result["fits"] is False and "Recién termina" in result["reasons"][0]
+
+
+def test_crops_only_fit_their_own_season():
+    summer_in_winter = evaluate("sunflower", "2027-winter", [], CLIMATE)
+    assert summer_in_winter["fits"] is False and "cultivo de verano" in summer_in_winter["reasons"][0]
+    assert evaluate("wheat", "2027-summer", [], CLIMATE)["fits"] is False
+
+
+def test_a_continuing_pasture_fits_in_summer():
+    entries = [("2027-winter", "alfalfa")]
+    assert evaluate("alfalfa", "2027-summer", entries, CLIMATE)["fits"] is True

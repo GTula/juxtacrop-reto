@@ -5,8 +5,8 @@ export default function DrawBar({ mode, count, onUndo, onCancel, onFinish }) {
         <i />Dibujando {mode === "field" ? "el campo" : "una parcela"} · {count} {count === 1 ? "punto" : "puntos"}
       </span>
       <button onClick={onUndo} disabled={!count} title="Backspace">↶ Deshacer</button>
-      <button onClick={onCancel} title="Esc">✕ Cancelar</button>
-      <button className="primary" onClick={onFinish} disabled={count < 3} title="Enter">✓ Terminar</button>
+      <button onClick={onCancel} title="Esc">Cancelar</button>
+      <button className="primary" onClick={onFinish} disabled={count < 3} title="Enter">Terminar</button>
     </div>
   );
 }

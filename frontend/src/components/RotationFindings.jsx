@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { checkRotation } from "../services/api.js";
 
-const ICONS = { alert: "⛔", warning: "⚠️", info: "ℹ️", positive: "✅" };
+const ICONS = { alert: "", warning: "", info: "", positive: "" };
 
 /** Avisos de rotación (reglas 4.3) para el historial de una parcela. */
 export default function RotationFindings({ plotId, entries }) {

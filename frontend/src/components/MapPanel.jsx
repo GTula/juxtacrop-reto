@@ -1,26 +1,23 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
-export default function MapPanel({ title, children, expanded: controlledExpanded, onToggle }) {
-  const [open, setOpen] = useState(true);
+/** Panel plegable con el estilo de la demo (pane). */
+export default function MapPanel({ title, children, expanded: controlledExpanded, onToggle, autoCollapse = false, grow = false, id }) {
+  const [open, setOpen] = useState(!autoCollapse);
+  // Se pliega solo cuando ya cumplió su función (por ejemplo, campo y parcelas listos)
+  useEffect(() => { if (autoCollapse) setOpen(false); }, [autoCollapse]);
   const expanded = controlledExpanded ?? open;
   const contentId = useId();
 
   return (
-    <section className="map-panel">
-      <h2>
-        <button
-          className="panel-toggle"
-          aria-expanded={expanded}
-          aria-controls={contentId}
-          onClick={() => (onToggle ?? setOpen)(!expanded)}
-        >
-          {title}
-          <span aria-hidden="true">{expanded ? "−" : "+"}</span>
+    <section className={`pane ${grow && expanded ? "grow" : ""} ${expanded ? "" : "min"}`} id={id}>
+      <header className="pane-head">
+        <h3>{title}</h3>
+        <button className="pane-min" aria-expanded={expanded} aria-controls={contentId}
+          title={expanded ? "Minimizar" : "Expandir"} onClick={() => (onToggle ?? setOpen)(!expanded)}>
+          {expanded ? "–" : "+"}
         </button>
-      </h2>
-      <div className="panel-content" id={contentId} hidden={!expanded}>
-        {children}
-      </div>
+      </header>
+      <div className="pane-body" id={contentId}>{children}</div>
     </section>
   );
 }

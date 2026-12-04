@@ -67,5 +67,8 @@ export const checkRotation = (body) => request("/rotation-checks", body);
 /** @param {Api.SuitabilityRequest} body @returns {Promise<Api.SuitabilityResponse>} */
 export const getSuitability = (body) => request("/suitability", body);
 
+/** @param {Api.PlanCheckRequest} body @returns {Promise<Api.PlanCheckResponse>} */
+export const checkPlan = (body) => request("/plan-check", body);
+
 /** @param {Api.RotationSuggestionRequest} body @returns {Promise<Api.RotationSuggestionResponse>} */
 export const suggestRotations = (body) => request("/rotation-suggestions", body);

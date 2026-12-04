@@ -414,3 +414,24 @@ def test_vegetation_returns_mean_and_monthly_ndvi(monkeypatch):
     assert p1["indicator"]["value"] == 0.5 and p1["indicator"]["unit"] == "NDVI"
     assert p1["indicator"]["coverage"] == pytest.approx(0.67)
     assert p1["monthly"] == [{"month": "2025-01", "ndvi": 0.6}, {"month": "2025-02", "ndvi": 0.4}]
+
+
+def test_plan_check_explains_each_season_of_a_custom_plan(climatology):
+    request = {
+        "field": FIELD_REQUEST["field"],
+        "plot": FIELD_REQUEST["plots"][0],
+        "history": {"plotId": "p1", "status": "known", "entries": [{"season": "2026-winter", "crop": "wheat"}]},
+        "plan": [{"season": "2026-summer", "crop": "rice"}, {"season": "2027-winter", "crop": "vetch"},
+                 {"season": "2027-summer", "crop": None}],
+    }
+    response = post("plan-check", request)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    rice, vetch, empty = body["seasons"]
+    assert rice["chosen"]["fits"] is False and "octubre" in rice["chosen"]["reasons"][0]
+    assert any("Arroz" in risk for risk in body["risks"])
+    assert vetch["chosen"]["fits"] is True and vetch["options"]
+    assert empty["chosen"] is None and body["empty"] == ["2027-summer"]
+    assert body["score"] == vetch["chosen"]["score"]
+    bad = {**request, "plan": [{"season": "2026-summer", "crop": "banana"}]}
+    assert_invalid(post("plan-check", bad), "unknown_crop")

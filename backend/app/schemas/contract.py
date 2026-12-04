@@ -110,6 +110,19 @@ class SuitabilityRequest(BaseModel):
     constraints: Constraints = Field(default_factory=Constraints)
 
 
+class PlanSeason(BaseModel):
+    season: str = Field(pattern=SEASON_PATTERN)
+    crop: str | None = None  # None: temporada sin elegir
+
+
+class PlanCheckRequest(BaseModel):
+    field: Polygon
+    plot: Plot
+    history: PlotHistory
+    plan: list[PlanSeason] = Field(min_length=1, max_length=12)
+    constraints: Constraints = Field(default_factory=Constraints)
+
+
 class RotationSuggestionRequest(BaseModel):
     field: Polygon
     plots: list[Plot] = Field(min_length=1)
@@ -370,3 +383,19 @@ PlotSuggestions.model_rebuild()
 RotationSuggestionResponse.model_rebuild()
 PlotSoil.model_rebuild()
 ConditionsResponse.model_rebuild()
+
+
+class SeasonCheck(BaseModel):
+    season: str
+    chosen: CropSuitability | None
+    options: list[CropSuitability]
+
+
+class PlanCheckResponse(BaseModel):
+    seasons: list[SeasonCheck]
+    score: int | None
+    light: Literal["green", "yellow", "red"] | None
+    benefits: list[str]
+    risks: list[str]
+    empty: list[str]
+    site: PlotSite

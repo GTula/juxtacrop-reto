@@ -239,3 +239,22 @@ export interface RotationSuggestionResponse {
   gaps: string[];
   sources: RotationFinding["sources"];
 }
+
+export interface PlanCheckRequest {
+  field: Polygon;
+  plot: Plot;
+  history: PlotHistory;
+  /** crop null: temporada sin elegir */
+  plan: { season: Season; crop: string | null }[];
+  constraints?: { irrigation?: boolean };
+}
+
+export interface PlanCheckResponse {
+  seasons: { season: Season; chosen: CropSuitability | null; options: CropSuitability[] }[];
+  score: number | null;
+  light: "green" | "yellow" | "red" | null;
+  benefits: string[];
+  risks: string[];
+  empty: Season[];
+  site: PlotSite;
+}

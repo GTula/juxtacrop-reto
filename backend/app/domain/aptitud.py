@@ -173,6 +173,13 @@ def evaluate(crop_id: str, season: str, entries: list[tuple[str, str]], climate:
     previous = by_season.get(previous_season)
     gaps = []
 
+    winter = season.endswith("winter")
+    types = calendario.WINTER_TYPES if winter else calendario.SUMMER_TYPES
+    continuing = (_occupying_pasture(entries, season) or (None, None))[1] == crop_id  # una pastura que sigue
+    if not continuing and not any(p["type"] in types for p in calendario.plantings(crop_id)):
+        kind = "invierno" if winter else "verano"
+        other = "verano" if winter else "invierno"
+        return _discarded(crop_id, f"{_name(crop_id)} es un cultivo de {other}: no se siembra en {kind}.")
     pasture = _occupying_pasture(entries, season)
     if pasture and pasture[1] != crop_id:
         return _discarded(crop_id, f"La parcela sigue con {_name(pasture[1], False)} "

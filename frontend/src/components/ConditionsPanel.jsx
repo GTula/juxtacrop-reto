@@ -1,15 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getConditions, getVegetation } from "../services/api.js";
 import { formatHa } from "../utils/format.js";
 import { areaHa } from "../utils/geometry.js";
 import MapPanel from "./MapPanel.jsx";
 
 const METRICS = {
-  rainfall: { label: "Lluvia acumulada", icon: "🌧️" },
-  temperature: { label: "Temperatura media", icon: "🌡️" },
-  soilMoisture: { label: "Humedad media del suelo (0–5 cm)", icon: "💧", displayUnit: "%" },
-  slope: { label: "Pendiente media estimada", icon: "⛰️" },
-  vegetation: { label: "Vegetación media (NDVI, de 0 a 1)", icon: "🌱", displayUnit: "NDVI" },
+  rainfall: { label: "Lluvia acumulada", icon: "Lluvia" },
+  temperature: { label: "Temperatura media", icon: "Temperatura" },
+  soilMoisture: { label: "Humedad media del suelo (0–5 cm)", icon: "Humedad", displayUnit: "%" },
+  slope: { label: "Pendiente media estimada", icon: "Pendiente" },
+  vegetation: { label: "Vegetación media (NDVI, de 0 a 1)", icon: "Vegetación", displayUnit: "NDVI" },
 };
 const MONTHS = ["E", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
 const TEXTURE = { light: "arenoso", medium: "franco", heavy: "arcilloso", organic: "orgánico" };
@@ -65,7 +65,7 @@ function resolutionNotes(hectares) {
   return notes;
 }
 
-export default function ConditionsPanel({ field, plot }) {
+export default function ConditionsPanel({ field, plot, bare = false }) {
   const [year] = useState(() => new Date().getFullYear() - 1);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -95,12 +95,18 @@ export default function ConditionsPanel({ field, plot }) {
     }
   }
 
+  // Se consulta solo al elegir una parcela (o el campo): no hace falta apretar nada
+  useEffect(() => {
+    if (field) consult();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const indicators = [...(result?.indicators ?? []), ...(result && vegetation?.indicator ? [vegetation.indicator] : [])];
   const sources = new Map(indicators.map(({ source, resolution }) => [source, resolution]));
   const site = result?.soils[0];
   const hectares = plot ? areaHa(plot.geometry) : field ? areaHa(field) : 0;
   return (
-    <MapPanel title="Condiciones ambientales">
+    <Shell bare={bare} title="Clima y suelo" id="paneConditions">
       {!field ? (
         <p className="panel-help">Dibujá un campo para consultar sus condiciones.</p>
       ) : (
@@ -109,7 +115,7 @@ export default function ConditionsPanel({ field, plot }) {
             {plot ? `${plot.name || "Parcela"} · ${formatHa(hectares)}` : "Todo el campo"} · Clima del año {year}
           </p>
           <button className="tool" onClick={consult} disabled={loading}>
-            {loading ? "Consultando…" : "Consultar condiciones"}
+            {loading ? "Consultando…" : "↻ Actualizar"}
           </button>
           <div aria-live="polite">
             {error && <p className="message">{error}</p>}
@@ -122,7 +128,7 @@ export default function ConditionsPanel({ field, plot }) {
                   return (
                     <div className="conditions-metric" key={variable} tabIndex={0} role="group"
                       aria-label={`${label}: ${formatted} ${unit}${detail}`}>
-                      <span aria-hidden="true">{icon}</span>
+                      <span className="metric-name" aria-hidden="true">{icon}</span>
                       <strong aria-hidden="true">{formatted} {displayUnit ?? unit}</strong>
                       {detail && <small aria-hidden="true">{number.format(coverage * 100)} % de días</small>}
                       <span className="metric-tooltip" aria-hidden="true">
@@ -133,7 +139,7 @@ export default function ConditionsPanel({ field, plot }) {
                 })}
               </div>
             )}
-            {result && vegetation?.loading && <p className="message">🌱 Cargando vegetación (MODIS puede tardar hasta un minuto)…</p>}
+            {result && vegetation?.loading && <p className="message">Cargando vegetación (MODIS puede tardar hasta un minuto)…</p>}
             {result && vegetation?.reason && <p className="message">Vegetación: {vegetation.reason}</p>}
             {result && <MonthlyChart monthly={result.monthly} ndvi={vegetation?.monthly} />}
             {(site?.soil || site?.coneat) && (
@@ -161,6 +167,11 @@ export default function ConditionsPanel({ field, plot }) {
           </div>
         </>
       )}
-    </MapPanel>
+    </Shell>
   );
+}
+
+// Sin marco cuando va dentro de un panel lateral
+function Shell({ bare, children, ...props }) {
+  return bare ? <>{children}</> : <MapPanel {...props}>{children}</MapPanel>;
 }

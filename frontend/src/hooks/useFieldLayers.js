@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import L from "leaflet";
 import { areaHa, labelPoint } from "../utils/geometry.js";
 import { formatHa } from "../utils/format.js";
+import { cropStyle } from "../utils/crops.js";
 
 const plotStyle = (selected) => ({
   color: selected ? "#E9F5C9" : "#FFFFFF",
@@ -23,7 +24,9 @@ function label(plot, selected, crop) {
   box.append(name, size);
   if (crop) {
     const choice = document.createElement("span");
-    choice.textContent = crop.name;
+    choice.className = "plot-crop";
+    choice.textContent = crop.name.replace(/ \(.*\)/, "");
+    choice.style.setProperty("--c", cropStyle(crop.id).color);
     box.append(choice);
   }
   return L.divIcon({ className: "plot-label", iconSize: null, html: box });
@@ -47,10 +50,10 @@ export function useFieldLayers(map, field, plots, selectedId, onSelect, season) 
       const crop = plot.plan?.[season];
       const style = plotStyle(selected);
       if (crop) {
-        style.fillColor = "#F2BD55";
-        style.fillOpacity = 0.4;
+        style.fillColor = cropStyle(crop.id).color;
+        style.fillOpacity = selected ? 0.7 : 0.55;
       }
-      L.geoJSON(plot.geometry, { style })
+      L.geoJSON(plot.geometry, { style, className: `plot-shape plot-${plot.id}` })
         .on("click", () => onSelect(plot.id))
         .addTo(group);
       const [lng, lat] = labelPoint(plot.geometry);

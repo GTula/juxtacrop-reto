@@ -13,7 +13,8 @@ from app.services.site import plot_site
 from app.services.vegetation import get_ndvi
 from app.schemas import contract as c
 from app.services import mocks
-from app.services.catalog import load_catalog
+from app.domain.rotacion.rules import season_index
+from app.services.catalog import crop_ids, load_catalog
 from app.services.weather import get_conditions
 from app.services.locations import search_locations
 from app.services.validation import validate_field, validate_history, validate_plans
@@ -153,6 +154,27 @@ def suitability(request: c.SuitabilityRequest):
         "gaps": COMMON_GAPS,
         "sources": list(aptitud.load_config()["sources"].values()),
     }
+
+
+@router.post("/plan-check", response_model=c.PlanCheckResponse)
+def plan_check(request: c.PlanCheckRequest):
+    """Evalúa un plan propio o modificado: puntaje y explicación de cada temporada."""
+    if request.history.plotId != request.plot.id:
+        raise InvalidInput("invalid_history", "history.plotId", "El historial no es de esta parcela")
+    validate_history([request.history], {request.plot.id})
+    seasons = [item.season for item in request.plan]
+    if len(seasons) != len(set(seasons)):
+        raise InvalidInput("duplicate_season", "plan", "Temporada repetida en el plan")
+    for i, item in enumerate(request.plan):
+        if item.crop is not None and item.crop not in crop_ids():
+            raise InvalidInput("unknown_crop", f"plan.{i}.crop", f"Cultivo fuera del catálogo: {item.crop}")
+    point = shape(request.field.model_dump()).representative_point()
+    climate = get_climatology(point.x, point.y)
+    site = plot_site(request.plot.geometry.model_dump())
+    plan = sorted(((item.season, item.crop) for item in request.plan), key=lambda x: season_index(x[0]))
+    history = [(e.season, e.crop) for e in request.history.entries]
+    return {**generador.evaluate_plan(history, plan, climate, site["soil"], request.constraints.irrigation),
+            "site": site}
 
 
 @router.post("/rotation-suggestions", response_model=c.RotationSuggestionResponse)

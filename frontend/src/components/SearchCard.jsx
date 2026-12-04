@@ -1,7 +1,8 @@
+import logoMark from "../assets/logo-mark.svg";
 import { useEffect, useRef, useState } from "react";
 import { searchLocations } from "../services/api.js";
 
-export default function SearchCard({ onChoose, onClose }) {
+export default function SearchCard({ onChoose, onClose, onSample }) {
   const dialog = useRef(null);
   useEffect(() => {
     const element = dialog.current;
@@ -52,16 +53,17 @@ export default function SearchCard({ onChoose, onClose }) {
   return (
     <dialog ref={dialog} className="search-card" aria-labelledby="search-title" onCancel={onClose}>
       {onClose && <button className="clear close-search" onClick={onClose} aria-label="Cerrar búsqueda">×</button>}
-      <p className="eyebrow">EXPLORÁ TU CAMPO</p>
-      <h1 id="search-title">¿Dónde está tu establecimiento?</h1>
-      <p className="intro">Buscá una localidad y ubicala en el mapa satelital.</p>
+      <img className="onboard-mark" src={logoMark} alt="" />
+      <h1 id="search-title">Encontrá una mejor rotación<br /><em>para tu campo.</em></h1>
+      <p className="intro">Mostranos tu campo y lo que sembraste. Te sugerimos rotaciones que cuidan el suelo, con datos satelitales de la NASA.</p>
       <form onSubmit={submit} className="search-form">
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Ej.: Dolores, Soriano" aria-label="Buscar localidad" />
         <button disabled={loading}>{loading ? "Buscando…" : "Buscar"}</button>
       </form>
       <button className="geo-button" onClick={useMyLocation} disabled={locating}>
-        {locating ? "Buscando ubicación…" : "◎ Usar mi ubicación"}
+        {locating ? "Buscando ubicación…" : "Usar mi ubicación"}
       </button>
+      {onSample && <button className="btn soft sample-button" type="button" onClick={onSample}>Probar un campo de ejemplo (Río Negro)</button>}
       {message && <p className="message" role="status">{message}</p>}
       {results.length > 0 && (
         <ul className="results">
@@ -75,7 +77,7 @@ export default function SearchCard({ onChoose, onClose }) {
           ))}
         </ul>
       )}
-      <p className="note">Fuente de localidades: IDE Uruguay.</p>
+      <p className="note">Te ayudamos a explorar opciones. Consultá siempre con tu agrónomo antes de cambiar la rotación. · Localidades: IDE Uruguay.</p>
     </dialog>
   );
 }

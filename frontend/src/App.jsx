@@ -2,16 +2,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import { booleanPointInPolygon } from "@turf/turf";
 import "leaflet/dist/leaflet.css";
+import "./styles/demo.css";
+import "./styles/tour.css";
 import "./app.css";
 import logoMark from "./assets/logo-mark.svg";
-import CropPlanner, { CROP_DRAG_TYPE, planningSeasons } from "./components/CropPlanner.jsx";
+import { CROP_DRAG_TYPE, CropDock, PlanBar, SeasonPanel, planningSeasons, usePlanning } from "./components/RotationPlanner.jsx";
+import Tour from "./components/Tour.jsx";
+import { SAMPLE_PLACE, sampleFarm } from "./utils/sampleFarm.js";
 import DrawBar from "./components/DrawBar.jsx";
 import FieldPanel from "./components/FieldPanel.jsx";
 import ConditionsPanel from "./components/ConditionsPanel.jsx";
-import MapPanel from "./components/MapPanel.jsx";
 import HistoryDialog from "./components/HistoryDialog.jsx";
-import RotationFindings from "./components/RotationFindings.jsx";
-import RotationPlansDialog from "./components/RotationPlansDialog.jsx";
 import SearchCard from "./components/SearchCard.jsx";
 import { useDrawing } from "./hooks/useDrawing.js";
 import { useFieldLayers } from "./hooks/useFieldLayers.js";
@@ -48,12 +49,14 @@ export default function App() {
   const [{ field, plots }, setDraft] = useState(loadDraft);
   const [selectedId, setSelectedId] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [plannerOpen, setPlannerOpen] = useState(false);
+  const [irrigation, setIrrigation] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [sheet, setSheet] = useState(null); // "season" | "climate" | "field" | null
+  const [dragging, setDragging] = useState(false);
   const [seasons] = useState(planningSeasons);
   const [season, setSeason] = useState(seasons[0].id);
   const [catalog, setCatalog] = useState([]);
-  const [catalogError, setCatalogError] = useState("");
-  const [plansOpen, setPlansOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [place, setPlace] = useState(null);
   const [savedId, setSavedId] = useState("");
@@ -62,6 +65,21 @@ export default function App() {
   const [toast, setToast] = useState(null);
 
   const notify = useCallback((text) => setToast({ text }), []);
+  const catalogRef = useRef(catalog);
+  catalogRef.current = catalog;
+  const cropName = (id) => catalogRef.current.find((c) => c.id === id)?.name ?? id;
+
+  // Si el plan se cargó antes que el catálogo, completa los nombres de los cultivos
+  useEffect(() => {
+    if (!catalog.length) return;
+    setDraft((current) => ({
+      ...current,
+      plots: current.plots.map((plot) => !plot.plan ? plot : {
+        ...plot,
+        plan: Object.fromEntries(Object.entries(plot.plan).map(([id, crop]) => [id, { ...crop, name: catalog.find((c) => c.id === crop.id)?.name ?? crop.name }])),
+      }),
+    }));
+  }, [catalog]);
 
   useEffect(() => {
     if (!toast) return;
@@ -125,7 +143,7 @@ export default function App() {
     },
     [map, plots],
   );
-  useFieldLayers(map, field, plots, selectedId, select, plannerOpen ? season : null);
+  useFieldLayers(map, field, plots, selectedId, select, season);
 
   function draw(mode) {
     if (!map) return;
@@ -181,43 +199,107 @@ export default function App() {
   const showSearch = !drawing.mode && (searchOpen || (!field && !located));
   const historyPlot = plots.find((plot) => plot.id === selectedId) ?? plots[0];
 
-  const showPlanner = plannerOpen && historyPlot && !drawing.mode;
+  const showPlanner = Boolean(historyPlot) && !drawing.mode;
+  const currentSeason = seasons.find((s) => s.id === season) ?? seasons[0];
+  const { suggestions, checks } = usePlanning({ field, plots, seasons, irrigation, onApply: applyAlternative, notify });
+
+  useEffect(() => { loadCatalog(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ▶ Simular: recorre las 6 temporadas en el mapa
+  useEffect(() => {
+    if (!playing) return undefined;
+    const timer = setInterval(() => {
+      setSeason((current) => {
+        const i = seasons.findIndex((s) => s.id === current);
+        if (i >= seasons.length - 1) { setPlaying(false); return current; }
+        return seasons[i + 1].id;
+      });
+    }, 1300);
+    return () => clearInterval(timer);
+  }, [playing, seasons]);
+
+  function loadSample() {
+    const sample = sampleFarm(seasons[0].id, new Set(catalogRef.current.map((c) => c.id).concat(["soybean", "wheat", "corn", "oats", "sunflower"])));
+    setLocated(true);
+    setSearchOpen(false);
+    setPlace(SAMPLE_PLACE);
+    change(sample);
+    setSelectedId(sample.plots[0].id);
+    setSavedId("");
+    if (map) fit(map, sample.field);
+    notify("Campo de ejemplo en Río Negro: potreros reales, cultivos ficticios.");
+  }
+
+  function applyAll() {
+    plots.forEach((p) => { const alt = suggestions?.byPlot?.[p.id]?.[0]; if (alt) applyAlternative(p.id, alt); });
+    notify("Rotación recomendada en todas las parcelas.");
+  }
+
+  function varyAll() {
+    plots.forEach((p, i) => { const alts = suggestions?.byPlot?.[p.id] ?? []; if (alts.length) applyAlternative(p.id, alts[i % alts.length]); });
+    notify("Cada parcela con una rotación distinta: si a un cultivo le va mal, no afecta a todo el campo.");
+  }
 
   async function loadCatalog() {
-    setCatalogError("");
     try {
       setCatalog((await getCrops()).crops);
     } catch (error) {
-      setCatalogError(error.message);
+      notify(`No se pudo cargar el catálogo de cultivos. ${error.message}`);
     }
   }
 
-  function assignCrop(plotId, crop) {
+  function applyAlternative(plotId, alternative) {
+    setDraft((current) => ({
+      ...current,
+      plots: current.plots.map((plot) => plot.id !== plotId ? plot : {
+        ...plot,
+        planSource: alternative.id,
+        plan: Object.fromEntries(alternative.assignments.map(({ season: id, crop }) => [id, { id: crop, name: cropName(crop) }])),
+      }),
+    }));
+  }
+
+  function assignCrop(plotId, crop, seasonId = season) {
     setDraft((current) => ({
       ...current,
       plots: current.plots.map((plot) => {
         if (plot.id !== plotId) return plot;
         const plan = { ...plot.plan };
-        if (crop) plan[season] = { id: crop.id, name: crop.name };
-        else delete plan[season];
-        return { ...plot, plan };
+        if (crop) plan[seasonId] = { id: crop.id, name: cropName(crop.id) };
+        else delete plan[seasonId];
+        return { ...plot, plan, planSource: "custom" };
       }),
     }));
     setSelectedId(plotId);
-    if (crop) notify(`${crop.name} asignado a ${plots.find(({ id }) => id === plotId)?.name}.`);
   }
 
   function dropCrop(event) {
-    if (!showPlanner || !map || !event.dataTransfer.types.includes(CROP_DRAG_TYPE)) return;
+    if (!map || !event.dataTransfer.types.includes(CROP_DRAG_TYPE)) return;
     event.preventDefault();
     const id = event.dataTransfer.getData(CROP_DRAG_TYPE);
     const crop = catalog.find((entry) => entry.id === id);
     if (!crop) return;
     const { lng, lat } = map.mouseEventToLatLng(event.nativeEvent);
     const target = plots.find(({ geometry }) => booleanPointInPolygon([lng, lat], geometry));
-    if (target) assignCrop(target.id, crop);
-    else notify("Soltá el cultivo dentro de una parcela.");
+    setDragging(false);
+    if (target) {
+      assignCrop(target.id, crop);
+      notify(`${crop.name} en ${target.name} · ${seasons.find((s) => s.id === season)?.name}`);
+    } else notify("Soltá el cultivo dentro de una parcela.");
   }
+
+  const tourSteps = [
+    { title: "Encontrá tu campo", text: "Buscá una localidad o coordenadas, usá tu ubicación, o probá el campo de ejemplo de Río Negro.", target: ".search-card",
+      enter: () => { if (!field) setSearchOpen(true); }, ready: () => Boolean(place || field), waiting: "Elegí una localidad o el campo de ejemplo." },
+    { title: "Dibujá el campo y sus parcelas", text: "En «Campo» dibujás el borde marcando las esquinas en el mapa, y después lo dividís en parcelas.", target: ".side-sheet.left, .top-right",
+      enter: () => setSheet("field"), ready: () => plots.length > 0, waiting: "Creá al menos una parcela." },
+    { title: "Elegí la parcela y la rotación", text: "Abajo elegís la parcela y una de las rotaciones recomendadas, con su puntaje de 0 a 100.", target: ".plan-bar", enter: () => setSheet(null) },
+    { title: "Mirá cada temporada", text: "Tocá una temporada de abajo: a la derecha ves por qué conviene ese cultivo, con el clima, el suelo y la rotación.", target: "#rbCircles" },
+    { title: "Armá tu propio plan", text: "A la izquierda están los cultivos que mejor encajan en esa temporada. Arrastralos a una parcela del mapa o a una temporada de abajo, o tocalos para elegirlos.", target: ".crop-dock" },
+    { title: "Simulá los 3 años", text: "Con el botón de play el mapa muestra cómo cambia cada parcela temporada a temporada.", target: "#simBtn" },
+    { title: "Listo", text: "En «Clima y suelo» tenés los datos de la parcela. En «···» cargás el historial o aplicás la rotación a todas las parcelas. Revisá las decisiones con un agrónomo.", target: ".top-right" },
+  ];
+
 
   function saveHistory(history, allPlots) {
     setDraft((current) => ({
@@ -231,109 +313,85 @@ export default function App() {
   }
 
   return (
-    <main className="app-shell">
+    <main className={`app-shell ${dragging ? "dragging" : ""}`}>
       <div
         className="map"
         ref={mapNode}
         aria-label="Mapa satelital"
         onDragOver={(event) => {
-          if (!showPlanner || !event.dataTransfer.types.includes(CROP_DRAG_TYPE)) return;
+          if (!event.dataTransfer.types.includes(CROP_DRAG_TYPE)) return;
           event.preventDefault();
           event.dataTransfer.dropEffect = "copy";
+          if (!dragging) setDragging(true);
         }}
+        onDragLeave={() => setDragging(false)}
         onDrop={dropCrop}
       />
-      <header className="brand">
-        <img className="brand-mark" src={logoMark} alt="" />
-        <span>juxtacrop</span>
-      </header>
+      <div className="top-left">
+        <span className="brand-pill"><img className="brand-mark" src={logoMark} alt="" /><span className="brand-name">juxtacrop</span></span>
+      </div>
+      <nav className="top-right" aria-label="Herramientas">
+        <button type="button" className={`top-btn ${sheet === "field" || !historyPlot ? "on" : ""}`} onClick={() => setSheet(sheet === "field" ? null : "field")}>Campo</button>
+        <button type="button" className={`top-btn ${sheet === "climate" ? "on" : ""}`} disabled={!field} onClick={() => setSheet(sheet === "climate" ? null : "climate")}>Clima y suelo</button>
+        <button type="button" className="tour-help" onClick={() => setTourOpen(true)}>Tutorial</button>
+      </nav>
       {showSearch && (
         <SearchCard
-          onChoose={(place) => {
-            setLocated(true);
-            choose(place);
-          }}
-          onClose={() => {
-            setLocated(true);
-            setSearchOpen(false);
-          }}
+          onChoose={(place) => { setLocated(true); choose(place); }}
+          onClose={() => { setLocated(true); setSearchOpen(false); }}
+          onSample={loadSample}
         />
       )}
-      <div className="map-panels">
-        <div className="map-panel-column">
-          <FieldPanel
-            field={field}
-            plots={plots}
-            selectedId={selectedId}
-            mode={drawing.mode}
-            saving={saving}
-            saved={saved}
-            onDraw={draw}
-            onSplit={split}
-            onClear={clearAll}
-            onSelect={select}
-            onRename={(id, name) => change({ plots: plots.map((p) => (p.id === id ? { ...p, name } : p)) })}
-            onDelete={(id) => change({ plots: plots.filter((p) => p.id !== id) })}
-            onSave={save}
-          />
-          {historyPlot && (
-            <MapPanel
-              title="Planificar cultivos"
-              expanded={plannerOpen}
-              onToggle={(open) => {
-                setPlannerOpen(open);
-                if (open && !catalog.length) loadCatalog();
-              }}
-            >
-              {showPlanner && (
-                <CropPlanner
-                  field={field}
-                  plot={historyPlot}
-                  plots={plots}
-                  seasons={seasons}
-                  season={season}
-                  catalog={catalog}
-                  catalogError={catalogError}
-                  onRetryCatalog={loadCatalog}
-                  onSeason={setSeason}
-                  onSelect={select}
-                  onAssign={assignCrop}
-                  onSuggestions={() => setPlansOpen(true)}
-                />
-              )}
-            </MapPanel>
-          )}
-        </div>
-        <div className="map-panel-column">
-          <MapPanel title="Ubicación e historial">
-            <div className="location-row">
-              <span aria-hidden="true">📍</span>
-              <div className="location-details">
-                <strong>{place?.name ?? "Sin localidad seleccionada"}</strong>
-                {place && <small>{place.latitude.toFixed(4)}, {place.longitude.toFixed(4)}</small>}
-              </div>
-              <button className="location-link" disabled={Boolean(drawing.mode)} onClick={() => setSearchOpen(true)}>
-                {place ? "Cambiar" : "Buscar"}
-              </button>
-            </div>
-            {historyPlot && (
-              <div className="plot-history">
-                <strong>{historyPlot.name}</strong>
-                <button className="save-field" disabled={Boolean(drawing.mode)} onClick={() => setHistoryOpen(true)}>
-                  {historyPlot.history ? "Editar historial de cultivos" : "Cargar historial de cultivos"}
-                </button>
-                {historyPlot.history && !historyOpen && (
-                  <RotationFindings plotId={historyPlot.id} entries={historyPlot.history.entries} />
-                )}
-              </div>
-            )}
-          </MapPanel>
-          <ConditionsPanel key={`${JSON.stringify(field)}-${historyPlot?.id ?? "campo"}`} field={field} plot={historyPlot} />
-        </div>
-      </div>
-      {plansOpen && historyPlot && (
-        <RotationPlansDialog field={field} plot={historyPlot} onClose={() => setPlansOpen(false)} />
+
+      {(sheet === "field" || (!historyPlot && !showSearch)) && (
+        <aside className="side-sheet left" aria-label="Campo y parcelas">
+          <header className="sheet-head">
+            <div><h2>Campo</h2><p>{place?.name ?? "Sin ubicación"} · <button type="button" className="link" onClick={() => setSearchOpen(true)}>{place ? "cambiar" : "buscar"}</button></p></div>
+            {historyPlot && <button type="button" className="sheet-close" onClick={() => setSheet(null)} aria-label="Cerrar">×</button>}
+          </header>
+          <div className="sheet-body">
+            <FieldPanel field={field} plots={plots} selectedId={selectedId} mode={drawing.mode} saving={saving} saved={saved}
+              onDraw={draw} onSplit={split} onClear={clearAll} onSelect={select}
+              onRename={(id, name) => change({ plots: plots.map((p) => (p.id === id ? { ...p, name } : p)) })}
+              onDelete={(id) => change({ plots: plots.filter((p) => p.id !== id) })} onSave={save} bare />
+          </div>
+        </aside>
       )}
+
+      {sheet === "climate" && field && (
+        <aside className="side-sheet" aria-label="Clima y suelo">
+          <header className="sheet-head">
+            <div><h2>Clima y suelo</h2><p>{historyPlot?.name ?? "Todo el campo"}</p></div>
+            <button type="button" className="sheet-close" onClick={() => setSheet(null)} aria-label="Cerrar">×</button>
+          </header>
+          <div className="sheet-body"><ConditionsPanel key={`${JSON.stringify(field)}-${historyPlot?.id ?? "campo"}`} field={field} plot={historyPlot} bare /></div>
+        </aside>
+      )}
+
+      {showPlanner && sheet !== "field" && (
+        <CropDock plot={historyPlot} season={currentSeason} check={checks[historyPlot.id]} catalog={catalog}
+          onAssign={(id) => assignCrop(historyPlot.id, { id })} />
+      )}
+
+      {sheet === "season" && historyPlot && (
+        <SeasonPanel plot={historyPlot} season={currentSeason} check={checks[historyPlot.id]} catalog={catalog}
+          onAssign={(id) => assignCrop(historyPlot.id, { id })} onClose={() => setSheet(null)} />
+      )}
+
+      {showPlanner && (
+        <PlanBar
+          plot={historyPlot} plots={plots} seasons={seasons} season={season}
+          check={checks[historyPlot.id]} checks={checks} suggestions={suggestions} catalog={catalog}
+          playing={playing} irrigation={irrigation}
+          onPlay={() => { if (!playing) setSeason(seasons[0].id); setPlaying(!playing); }}
+          onSeason={(id) => { setPlaying(false); setSeason(id); setSheet("season"); }}
+          onSelectPlot={setSelectedId}
+          onApply={applyAlternative} onApplyAll={applyAll} onVary={varyAll}
+          onAssign={(id, seasonId) => { setSeason(seasonId); assignCrop(historyPlot.id, { id }, seasonId); }}
+          onHistory={() => setHistoryOpen(true)} onIrrigation={setIrrigation}
+        />
+      )}
+      {tourOpen && <Tour steps={tourSteps} onClose={() => setTourOpen(false)} />}
       {historyOpen && historyPlot && (
         <HistoryDialog plot={historyPlot} plotCount={plots.length} onClose={() => setHistoryOpen(false)} onSave={saveHistory} />
       )}
