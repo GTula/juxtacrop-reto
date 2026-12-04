@@ -40,7 +40,7 @@ def next_season(today: date | None = None) -> str:
 
 
 def _step(plan: list[dict], history: list[tuple[str, str]], season: str, climate: dict,
-          irrigation: bool, soil: dict | None) -> list[dict]:
+          irrigation: bool, soil: dict | None, excluded: frozenset = frozenset()) -> list[dict]:
     """Opciones para la temporada siguiente de un plan parcial."""
     entries = history + [(p["season"], p["crop"]) for p in plan]
     pasture = aptitud._occupying_pasture(entries, season)
@@ -49,12 +49,21 @@ def _step(plan: list[dict], history: list[tuple[str, str]], season: str, climate
         sown = next(p for p in plan if p["season"] == pasture[0]) if any(p["season"] == pasture[0] for p in plan) else None
         score = sown["score"] if sown else None
         return [{"season": season, "crop": pasture[1], "planting": "pasture", "score": score,
-                 "continues": True, "result": None}]
+                 "continues": True, "result": None, "sown": sown["result"] if sown else None}]
     return [
         {"season": season, "crop": r["crop"], "planting": r["planting"], "score": r["score"],
          "continues": False, "result": r}
-        for r in aptitud.rank(season, entries, climate, irrigation, soil) if r["fits"]
+        for r in aptitud.rank(season, entries, climate, irrigation, soil)
+        if r["fits"] and r["crop"] not in excluded
     ]
+
+
+def plan_scenarios(results: list[dict | None]) -> dict | None:
+    """Puntaje medio del plan en un año seco, normal y húmedo (cada temporada con su propio tercil)."""
+    parts = [r["scenarios"] for r in results if r and r.get("scenarios")]
+    if not parts or len(parts) < len([r for r in results if r]):
+        return None
+    return {k: round(mean(p[k]["score"] for p in parts)) for k in aptitud.SCENARIOS}
 
 
 def _plan_score(plan: list[dict]) -> float:
@@ -63,9 +72,14 @@ def _plan_score(plan: list[dict]) -> float:
 
 
 def generate(history: list[tuple[str, str]], climate: dict, soil: dict | None = None,
-             irrigation: bool = False, start: str | None = None) -> list[dict]:
-    """Mejores planes para una parcela, ordenados del mejor al peor."""
+             irrigation: bool = False, start: str | None = None,
+             excluded: list[str] | None = None) -> list[dict]:
+    """Mejores planes para una parcela, ordenados del mejor al peor.
+
+    `excluded`: cultivos que el productor no quiere sembrar (una pastura ya sembrada sigue igual).
+    """
     config = load_config()
+    excluded = frozenset(excluded or ())
     start = start or next_season()
     seasons = [season_id(season_index(start) + k) for k in range(config["horizonSeasons"])]
     # El historial que interesa es el anterior al plan
@@ -75,7 +89,7 @@ def generate(history: list[tuple[str, str]], climate: dict, soil: dict | None = 
     for season in seasons:
         expanded = [plan + [option]
                     for plan in beam
-                    for option in _step(plan, history, season, climate, irrigation, soil)]
+                    for option in _step(plan, history, season, climate, irrigation, soil, excluded)]
         # Como mucho la mitad del plan con pasturas (límite provisorio; justificación y estado de la
         # fuente en docs/requisitos/generador-rotaciones.md)
         limit = config["maxPastureShare"] * config["horizonSeasons"]
@@ -90,7 +104,14 @@ def generate(history: list[tuple[str, str]], climate: dict, soil: dict | None = 
             beam += [plan for plan in expanded if _strategy(plan) == key][:config["perStrategy"]]
         beam = sorted({id(p): p for p in beam}.values(), key=_plan_score, reverse=True)
 
-    return [_describe(plan, history, rank) for rank, plan in enumerate(_pick(beam, config), start=1)]
+    alternatives = [_describe(plan, history, rank) for rank, plan in enumerate(_pick(beam, config), start=1)]
+    # Si la mejor en un año seco no es la recomendada, se avisa: es la opción más segura ante una seca
+    dry = [a for a in alternatives if a["scenarios"]]
+    if len(dry) > 1:
+        safest = max(dry, key=lambda a: a["scenarios"]["dry"])
+        if safest is not alternatives[0] and safest["scenarios"]["dry"] > alternatives[0]["scenarios"]["dry"]:
+            safest["benefits"].insert(0, "La que mejor aguanta un año seco")
+    return alternatives
 
 
 def _strategy(plan: list[dict]) -> str:
@@ -158,6 +179,9 @@ def _describe(plan: list[dict], history: list[tuple[str, str]], rank: int) -> di
         "light": aptitud._light(score),
         "assignments": [{"season": p["season"], "crop": p["crop"], "planting": p["planting"],
                          "score": p["score"]} for p in plan],
+        # Una pastura que sigue se cuenta con la evaluación de cuando se sembró
+        "scenarios": plan_scenarios([p["sown"] if p["continues"] else p["result"]
+                                     for p in plan if not p["continues"] or p.get("sown")]),
         "reason": reason,
         "evidence": evidence,
         "benefits": list(dict.fromkeys(f["title"] for f in findings if f["severity"] == "positive")),
@@ -207,6 +231,7 @@ def evaluate_plan(history: list[tuple[str, str]], plan: list[tuple[str, str | No
     return {
         "seasons": seasons,
         "score": score,
+        "scenarios": plan_scenarios([s["chosen"] for s in seasons if s["chosen"] and s["chosen"]["fits"]]),
         "light": aptitud._light(score) if score is not None else None,
         "benefits": list(dict.fromkeys(f["title"] for f in findings if f["severity"] == "positive")),
         "risks": list(dict.fromkeys(

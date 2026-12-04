@@ -83,3 +83,21 @@ Campo en Río Negro, verano 2026/27, después de soja (verano 2025/26) y trigo (
 6. Ministerio de Ambiente (DINACEA), análisis del modelo USLE/RUSLE, 2022 ("rango de pendientes validados experimentalmente en Uruguay", 0–9 %): https://www.ambiente.gub.uy/oan/wp-content/uploads/2023/03/IRN-ID-1-04-DINACEA-Informe-Analisis-Sensibilidad-Distintas-Variables-Entrada-Modelo-Analisis-Incertidumbre-Resultados-Entregable1-2022.pdf
 7. MGAP, servicio de índices y grupos CONEAT: https://dgrn.mgap.gub.uy/arcgis/rest/services/CONEAT
 8. MGAP, "Consulta de índices y grupos de suelo CONEAT" (qué mide el índice): https://www.gub.uy/ministerio-ganaderia-agricultura-pesca/sites/ministerio-ganaderia-agricultura-pesca/files/2021-06/Consulta%20CONEAT_0.pdf
+
+## Escenarios seco, normal y húmedo (tarjeta 7.1)
+
+Cada cultivo tiene un puntaje para un año **seco**, **normal** y **húmedo**; el principal es el del año normal:
+
+1. Se baja la lluvia de cada mes de cada año 2001–2025 de NASA POWER (`temporal/monthly`, `PRECTOTCORR`), la misma fuente que el promedio (ADR 0001). Respaldo: ERA5 diario sumado por mes.
+2. Para el ciclo del cultivo (meses de siembra a cosecha, cruzando el año en los de verano) se suma la lluvia de cada año: 25 valores (24 si el ciclo cruza el año).
+3. Los años se separan en **terciles**: el tercio más seco, el del medio y el más húmedo. Es la convención de los pronósticos estacionales de la OMM (categorías "por debajo", "cerca" y "por encima de lo normal", WMO-No. 1246) y de la perspectiva climática trimestral de INUMET; así los escenarios se pueden leer junto a esos pronósticos.
+4. Cada escenario usa la lluvia **mediana** de sus años (un año típico de ese tercil) y se pasa por la misma rampa de EcoCrop. La temperatura queda en el promedio: los escenarios son de lluvia.
+5. El puntaje total se combina igual que el principal (mínimo de clima y suelo, 70 % ambiente y 30 % rotación). El de un plan es el promedio de sus temporadas en ese escenario.
+
+La alternativa que mejor puntúa en año seco, si no es la recomendada, se marca como "La que mejor aguanta un año seco".
+
+**El puntaje principal es el del año normal.** Antes se usaba la lluvia promedio, pero en Uruguay unos pocos años muy lluviosos suben el promedio por encima de lo que pasa en la mayoría de los años; la mediana del tercil del medio representa mejor un año común. El promedio queda solo como respaldo si no se pudo bajar la serie año a año (se avisa en `gaps`).
+
+**Limitaciones.**
+- El año húmedo casi no baja el puntaje: el exceso de lluvia tiene un piso de 50 porque su efecto depende del drenaje del suelo, que todavía no se mide (se podría tomar de los grupos CONEAT).
+- Cada temporada se evalúa con su propio tercil: no modela años secos seguidos ni la relación entre el invierno y el verano de un mismo año.

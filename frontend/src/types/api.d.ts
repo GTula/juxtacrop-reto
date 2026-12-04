@@ -66,7 +66,7 @@ export interface RotationSuggestionRequest {
   startSeason?: Season;
   /** Todavía no cambian el resultado (tarjeta 8.2) */
   priorities?: Priority[];
-  constraints?: { irrigation?: boolean; specializedMachinery?: boolean; livestock?: boolean };
+  constraints?: { irrigation?: boolean; specializedMachinery?: boolean; livestock?: boolean; excludedCrops?: string[] };
 }
 
 export interface RotationCheckRequest {
@@ -97,7 +97,7 @@ export interface SuitabilityRequest {
   plots: Plot[];
   history: PlotHistory[];
   season: Season;
-  constraints?: { irrigation?: boolean; specializedMachinery?: boolean; livestock?: boolean };
+  constraints?: { irrigation?: boolean; specializedMachinery?: boolean; livestock?: boolean; excludedCrops?: string[] };
 }
 
 export interface CropSuitability {
@@ -120,10 +120,19 @@ export interface CropSuitability {
     texture: { value: SoilTexture; score: number };
     reasons: string[];
   } | null;
+  /** Escenarios de lluvia (7.1): terciles 2001–2025, lluvia mediana de cada tercil */
+  scenarios?: {
+    dry: ScenarioScore; normal: ScenarioScore; wet: ScenarioScore;
+    years: number;
+  } | null;
   rotation: { score: number; findings: { severity: RotationFinding["severity"]; title: string }[] } | null;
   reasons: string[];
   gaps: string[];
 }
+
+export interface ScenarioScore { rainfall: number; score: number }
+/** Puntaje medio de un plan en año seco, normal y húmedo */
+export interface PlanScenarios { dry: number; normal: number; wet: number }
 
 export type SoilTexture = "light" | "medium" | "heavy" | "organic";
 
@@ -224,6 +233,7 @@ export interface RotationAlternative {
   score: number;
   light: "green" | "yellow" | "red";
   assignments: { season: Season; crop: string; planting: NonNullable<CropSuitability["planting"]>; score: number | null }[];
+  scenarios?: PlanScenarios | null;
   reason: string;
   evidence: { statement: string; value: string; source: string }[];
   benefits: string[];
@@ -252,6 +262,7 @@ export interface PlanCheckRequest {
 export interface PlanCheckResponse {
   seasons: { season: Season; chosen: CropSuitability | null; options: CropSuitability[] }[];
   score: number | null;
+  scenarios?: PlanScenarios | null;
   light: "green" | "yellow" | "red" | null;
   benefits: string[];
   risks: string[];

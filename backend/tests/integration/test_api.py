@@ -341,6 +341,13 @@ def test_rotation_suggestions_returns_three_year_plans_per_plot(climatology):
     first = body["plots"][0]["alternatives"][0]["assignments"][0]
     assert first["season"] == "2026-summer" and first["planting"] == "second"
 
+    # Preferencias: cultivos excluidos y uno desconocido
+    request["constraints"] = {"excludedCrops": ["soybean"]}
+    body = post("rotation-suggestions", request).json()
+    assert all(a["crop"] != "soybean" for p in body["plots"] for alt in p["alternatives"] for a in alt["assignments"])
+    request["constraints"] = {"excludedCrops": ["banana"]}
+    assert post("rotation-suggestions", request).status_code == 422
+
 
 def test_climatology_prefers_era5_for_temperature_and_power_for_rain(monkeypatch):
     from app.services import climatology as service
@@ -435,3 +442,37 @@ def test_plan_check_explains_each_season_of_a_custom_plan(climatology):
     assert body["score"] == vetch["chosen"]["score"]
     bad = {**request, "plan": [{"season": "2026-summer", "crop": "banana"}]}
     assert_invalid(post("plan-check", bad), "unknown_crop")
+
+
+def test_report_exports_pdf_and_excel_with_the_producer_changes():
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    request = {
+        "field": FIELD_REQUEST["field"],
+        "plots": [{**FIELD_REQUEST["plots"][0], "name": "Norte",
+                   "plan": [{"season": "2027-winter", "crop": "wheat"}, {"season": "2027-summer", "crop": "soybean"}]},
+                  {**FIELD_REQUEST["plots"][1], "name": "Sur", "plan": []}],
+        "history": [{"plotId": "p1", "status": "known", "entries": [{"season": "2026-summer", "crop": "soybean"}]},
+                    {"plotId": "p2", "status": "unknown", "entries": []}],
+        "startSeason": "2027-winter",
+        "place": "Campo de prueba",
+    }
+    pdf = post("reports?format=pdf", request)
+    assert pdf.status_code == 200, pdf.text
+    assert pdf.headers["content-type"] == "application/pdf" and pdf.content.startswith(b"%PDF")
+    assert "attachment" in pdf.headers["content-disposition"]
+
+    xlsx = post("reports?format=xlsx", request)
+    assert xlsx.status_code == 200, xlsx.text
+    book = load_workbook(BytesIO(xlsx.content))
+    assert {"Resumen", "Planes", "Comparación", "Detalle por temporada", "Superficie por cultivo",
+            "Sitio e historial", "Método y fuentes"} <= set(book.sheetnames)
+    # El plan de Norte fue armado por el productor: aparece como propio y se compara con la recomendada
+    rows = [[c.value for c in r] for r in book["Comparación"].iter_rows()]
+    assert any(r[0] == "Norte" and r[1] == "Plan propio" for r in rows)
+
+    request["constraints"] = {"excludedCrops": ["banana"]}
+    assert post("reports?format=pdf", request).status_code == 422
+    assert post("reports?format=doc", {**request, "constraints": {}}).status_code == 422

@@ -76,3 +76,10 @@ def test_pastures_take_at_most_half_of_the_plan_and_are_not_resown():
                 assert len(pasture) <= 3, crops
                 # La misma pastura no ocupa más temporadas seguidas de las que dura
                 assert "redclover," * 5 not in ",".join(crops) + ",", crops
+
+
+def test_excluded_crops_are_never_suggested():
+    plans = generate(HISTORY, CLIMATE, MEDIUM_SOIL, start="2027-winter", excluded=["vetch", "redclover", "soybean"])
+    crops = {a["crop"] for p in plans for a in p["assignments"]}
+    assert plans and not crops & {"vetch", "redclover", "soybean"}
+

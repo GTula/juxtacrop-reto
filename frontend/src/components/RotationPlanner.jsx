@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { checkPlan, suggestRotations } from "../services/api.js";
 import { cropStyle } from "../utils/crops.js";
 import CropIcon from "./CropIcon.jsx";
@@ -22,6 +22,15 @@ export function seasonFromIndex(index) {
 
 export const seasonIndex = (id) => Number(id.slice(0, 4)) * 2 + Number(id.endsWith("-summer"));
 const TONE = { alert: "bad", warning: "warn", info: "info", positive: "good" };
+
+// Escenarios de lluvia (7.1). El puntaje principal ya es el del año normal.
+export const YEARS = [["dry", "Seco"], ["normal", "Normal"], ["wet", "Húmedo"]];
+/** Puntaje de un cultivo (o de un plan) en el escenario elegido. */
+export function scoreIn(row, year) {
+  if (!row || year === "normal") return row?.score ?? null;
+  const value = row.scenarios?.[year];
+  return typeof value === "number" ? value : value?.score ?? row.score;
+}
 const historyOf = (plot) => plot.history ?? { plotId: plot.id, status: "unknown", entries: [] };
 
 export function summary(row) {
@@ -44,30 +53,38 @@ export const endDrag = () => document.body.classList.remove("is-dragging");
  * Datos del plan de todo el campo: recomendaciones (una consulta para todas las parcelas)
  * y evaluación de cada parcela, que se recalcula con cada cambio.
  */
-export function usePlanning({ field, plots, seasons, irrigation, onApply, notify }) {
+export function usePlanning({ field, plots, seasons, prefs, onApply, notify }) {
+  const { irrigation } = prefs;
+  const prefsKey = JSON.stringify([prefs.irrigation, [...prefs.excludedCrops].sort()]);
+  const lastPrefs = useRef(null);
   const [suggestions, setSuggestions] = useState(null);
   const [checks, setChecks] = useState({});
   const historiesKey = JSON.stringify(plots.map((p) => [p.id, historyOf(p).entries]));
   const plansKey = JSON.stringify(plots.map((p) => [p.id, seasons.map((s) => p.plan?.[s.id]?.id ?? null)]));
 
   useEffect(() => {
-    if (!field || !plots.length) return undefined;
+    if (!field || !plots.length || !prefs.confirmed) return undefined;
     let active = true;
+    const prefsChanged = lastPrefs.current !== null && lastPrefs.current !== prefsKey;
+    lastPrefs.current = prefsKey;
     setSuggestions(null);
     suggestRotations({
       field, plots: plots.map((p) => ({ id: p.id, geometry: p.geometry })), history: plots.map(historyOf),
-      startSeason: seasons[0].id, constraints: { irrigation },
+      startSeason: seasons[0].id,
+      constraints: { irrigation, excludedCrops: prefs.excludedCrops },
     }).then((result) => {
       if (!active) return;
       const byPlot = Object.fromEntries(result.plots.map((p) => [p.plotId, p.alternatives]));
       setSuggestions({ byPlot });
-      const empty = plots.filter((p) => !Object.keys(p.plan ?? {}).length && byPlot[p.id]?.[0]);
-      empty.forEach((p) => onApply(p.id, byPlot[p.id][0]));
-      if (empty.length) notify("Cargamos la rotación recomendada en cada parcela.");
+      // Las parcelas vacías o con una rotación recomendada se actualizan; los planes propios no se tocan
+      const update = plots.filter((p) => byPlot[p.id]?.[0] && (!Object.keys(p.plan ?? {}).length || p.planSource !== "custom"));
+      update.forEach((p) => onApply(p.id, byPlot[p.id].find((a) => a.id === p.planSource) ?? byPlot[p.id][0]));
+      if (prefsChanged) notify("Rotaciones actualizadas con tus preferencias.");
+      else if (plots.some((p) => !Object.keys(p.plan ?? {}).length)) notify("Cargamos la rotación recomendada en cada parcela.");
     }).catch((error) => { if (active) setSuggestions({ error: error.message }); });
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [historiesKey, irrigation, plots.length, Boolean(field)]);
+  }, [historiesKey, prefsKey, prefs.confirmed, plots.length, Boolean(field)]);
 
   useEffect(() => {
     if (!field || !plots.length) return undefined;
@@ -97,7 +114,7 @@ function Bar({ label, value }) {
 const shortName = (catalog, id) => (catalog.find((c) => c.id === id)?.name ?? id).replace(/ \(.*\)/, "");
 
 /** Panel lateral de una temporada: qué conviene sembrar y por qué. */
-export function SeasonPanel({ plot, season, check, catalog, onAssign, onClose }) {
+export function SeasonPanel({ plot, season, check, catalog, year = "normal", onAssign, onClose }) {
   const detail = check?.seasons?.find((s) => s.season === season.id);
   const options = detail?.options ?? [];
   const chosen = detail?.chosen;
@@ -117,7 +134,7 @@ export function SeasonPanel({ plot, season, check, catalog, onAssign, onClose })
             <div className="why-title">
               <CropIcon crop={chosen.crop} size={26} />
               <strong>{name(chosen.crop)}</strong>
-              {chosen.fits && chosen.score > 0 ? <span className="score">{chosen.score}</span> : <span className="score bad">No conviene</span>}
+              {chosen.fits && scoreIn(chosen, year) > 0 ? <span className="score">{scoreIn(chosen, year)}</span> : <span className="score bad">No conviene</span>}
             </div>
             {chosen.fits ? (
               <>
@@ -126,6 +143,19 @@ export function SeasonPanel({ plot, season, check, catalog, onAssign, onClose })
                   {chosen.soil && <Bar label="Suelo" value={chosen.soil.score} />}
                   <Bar label="Rotación" value={chosen.rotation.score} />
                 </div>
+                {chosen.scenarios && (
+                  <div className="years" aria-label="Puntaje según cómo venga el año">
+                    <span className="years-title">Según cómo venga el año</span>
+                    {YEARS.map(([id, label]) => (
+                      <div key={id} className={`year ${year === id ? "on" : ""}`}
+                        title={`Año ${label.toLowerCase()}: un año típico del tercio ${id === "dry" ? "más seco" : id === "wet" ? "más lluvioso" : "del medio"} de ${chosen.scenarios.years} años (NASA POWER 2001–2025)`}>
+                        <small>{label}</small>
+                        <strong>{chosen.scenarios[id].score}</strong>
+                        <span>{chosen.scenarios[id].rainfall} mm</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <ul className="why-list">
                   {chosen.rotation.findings.map((f) => <li key={f.title} className={TONE[f.severity]}>{f.title}</li>)}
                   {chosen.climate.reasons.map((r) => <li key={r}>{r}</li>)}
@@ -142,15 +172,17 @@ export function SeasonPanel({ plot, season, check, catalog, onAssign, onClose })
 }
 
 /** Lista de cultivos para la temporada elegida, ordenada por puntaje: se tocan o se arrastran. */
-export function CropDock({ plot, season, check, catalog, onAssign }) {
+export function CropDock({ plot, season, check, catalog, excluded = [], year = "normal", onAssign }) {
   const detail = check?.seasons?.find((s) => s.season === season.id);
-  const options = (detail?.options ?? []).filter((o) => o.fits && o.score > 0);
+  const options = (detail?.options ?? [])
+    .filter((o) => o.fits && o.score > 0 && !excluded.includes(o.crop))
+    .sort((a, b) => scoreIn(b, year) - scoreIn(a, year));
   const chosen = detail?.chosen?.crop;
   return (
     <aside className="crop-dock" aria-label="Cultivos para arrastrar">
       <header className="dock-head">
         <h2>Cultivos</h2>
-        <p>{season.name} · {plot.name}</p>
+        <p>{season.name} · {plot.name}{year !== "normal" ? ` · año ${YEARS.find((y) => y[0] === year)[1].toLowerCase()}` : ""}</p>
       </header>
       {!check && <p className="muted xs dock-empty">Calculando…</p>}
       <ul className="dock-list">
@@ -161,8 +193,8 @@ export function CropDock({ plot, season, check, catalog, onAssign }) {
               title={`${summary(o)}. Arrastralo a una parcela del mapa o a una temporada de abajo.`}>
               <CropIcon crop={o.crop} size={24} />
               <span className="crop-name">{shortName(catalog, o.crop)}</span>
-              <span className="crop-bar"><i style={{ width: `${o.score}%` }} /></span>
-              <span className="score">{o.score}</span>
+              <span className="crop-bar"><i style={{ width: `${scoreIn(o, year)}%` }} /></span>
+              <span className="score">{scoreIn(o, year)}</span>
             </button>
           </li>
         ))}
@@ -174,8 +206,8 @@ export function CropDock({ plot, season, check, catalog, onAssign }) {
 
 /** Barra inferior: parcela, opción de rotación, las 6 temporadas y Simular. */
 export function PlanBar({
-  plot, plots, seasons, season, check, checks, suggestions, catalog, playing, irrigation,
-  onPlay, onSeason, onSelectPlot, onApply, onApplyAll, onVary, onAssign, onHistory, onIrrigation,
+  plot, plots, seasons, season, check, checks, suggestions, catalog, playing, waiting, year = "normal", onYear,
+  onPlay, onSeason, onSelectPlot, onApply, onApplyAll, onVary, onAssign, onHistory, onPrefs,
 }) {
   const [over, setOver] = useState("");
   const alts = suggestions?.byPlot?.[plot.id] ?? [];
@@ -185,16 +217,22 @@ export function PlanBar({
       <label className="bar-field">
         <span>Parcela</span>
         <select value={plot.id} onChange={(e) => onSelectPlot(e.target.value)}>
-          {plots.map((p) => <option key={p.id} value={p.id}>{p.name}{checks?.[p.id]?.score != null ? ` · ${checks[p.id].score}` : ""}</option>)}
+          {plots.map((p) => <option key={p.id} value={p.id}>{p.name}{scoreIn(checks?.[p.id], year) != null ? ` · ${scoreIn(checks[p.id], year)}` : ""}</option>)}
         </select>
       </label>
       <label className="bar-field" id="rbPlans">
         <span>Rotación</span>
         <select value={plot.planSource ?? ""} onChange={(e) => { const alt = alts.find((a) => a.id === e.target.value); if (alt) onApply(plot.id, alt); }}
           disabled={!alts.length}>
-          {!alts.length && <option value="">{suggestions?.error ? "Sin recomendaciones" : "Calculando…"}</option>}
-          {alts.map((a, i) => <option key={a.id} value={a.id}>{LABELS[i]} · {a.score}</option>)}
-          {alts.length > 0 && <option value="custom" disabled>Mi plan{plot.planSource === "custom" && check?.score != null ? ` · ${check.score}` : ""}</option>}
+          {!alts.length && <option value="">{waiting ? "Faltan tus preferencias" : suggestions?.error ? "Sin recomendaciones" : "Calculando…"}</option>}
+          {alts.map((a, i) => <option key={a.id} value={a.id}>{LABELS[i]} · {scoreIn(a, year)}</option>)}
+          {alts.length > 0 && <option value="custom" disabled>Mi plan{plot.planSource === "custom" && scoreIn(check, year) != null ? ` · ${scoreIn(check, year)}` : ""}</option>}
+        </select>
+      </label>
+      <label className="bar-field" id="rbYear" title="Cómo cambian los puntajes si el año viene seco, normal o húmedo (tercios de la lluvia 2001–2025)">
+        <span>Año</span>
+        <select value={year} onChange={(e) => onYear(e.target.value)} className="year-select">
+          {YEARS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
       </label>
       <div className="bar-seasons" id="rbCircles">
@@ -208,7 +246,7 @@ export function PlanBar({
               onClick={() => onSeason(s.id)}
               onDragOver={(e) => { e.preventDefault(); setOver(s.id); }} onDragLeave={() => setOver("")}
               onDrop={(e) => { e.preventDefault(); setOver(""); endDrag(); const id = e.dataTransfer.getData(CROP_DRAG_TYPE); if (id) onAssign(id, s.id); }}
-              title={`${s.name}: ${crop ? shortName(catalog, crop) : "sin elegir"}${ev?.fits && ev.score > 0 ? ` · ${ev.score}` : ""}${bad ? ` · ${ev.reasons[0]}` : ""}`}>
+              title={`${s.name}: ${crop ? shortName(catalog, crop) : "sin elegir"}${ev?.fits && ev.score > 0 ? ` · ${scoreIn(ev, year)}` : ""}${bad ? ` · ${ev.reasons[0]}` : ""}`}>
               <span className="season-icon" style={crop ? { "--c": cropStyle(crop).color } : undefined}><CropIcon crop={crop} size={22} /></span>
               <strong>{crop ? shortName(catalog, crop) : "—"}</strong>
               <small>{s.short}</small>
@@ -225,10 +263,10 @@ export function PlanBar({
       <details className="bar-more">
         <summary aria-label="Más opciones">···</summary>
         <div className="more-menu">
+          <button type="button" onClick={onPrefs}>Preferencias (cultivos y riego)</button>
           <button type="button" onClick={onHistory}>Historial de la parcela</button>
           {plots.length > 1 && <button type="button" onClick={onApplyAll} disabled={!suggestions?.byPlot}>Recomendada en todas las parcelas</button>}
           {plots.length > 1 && <button type="button" onClick={onVary} disabled={!suggestions?.byPlot}>Variar entre parcelas</button>}
-          <label><input type="checkbox" checked={irrigation} onChange={(e) => onIrrigation(e.target.checked)} /> Hay riego disponible</label>
         </div>
       </details>
     </div>

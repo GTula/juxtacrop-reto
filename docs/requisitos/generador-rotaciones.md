@@ -62,3 +62,12 @@ invierno 2027:
   clima promedio sin años secos o húmedos. Ver [motor-aptitud.md](motor-aptitud.md).
 - **La búsqueda en haz no garantiza el mejor plan absoluto:** es una aproximación estándar para
   este tipo de problema; con 40 planes por paso, en las pruebas los resultados fueron estables.
+
+## Preferencias del productor
+
+Antes de generar, el productor indica (en `constraints`):
+
+- `excludedCrops`: cultivos que no quiere o no puede sembrar. Nunca se sugieren; una pastura ya sembrada sigue su ciclo.
+- `irrigation`: si tiene riego (cambia el puntaje de lluvia del motor de aptitud).
+
+No hay opción de prioridades (cuidar el suelo, renta): se probó con ajustes de puntaje sin fuente y se sacó. Para volver a agregarla haría falta un criterio con respaldo (por ejemplo, el factor C de erosión para el suelo o precios y rendimientos de DIEA para la renta).

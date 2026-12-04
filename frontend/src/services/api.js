@@ -23,7 +23,7 @@ export class ApiError extends Error {
  * @param {unknown} [body] si se envía, el pedido es POST
  * @returns {Promise<any>}
  */
-async function request(path, body, method = "POST") {
+async function request(path, body, method = "POST", asBlob = false) {
   const options = body
     ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
     : undefined;
@@ -40,7 +40,7 @@ async function request(path, body, method = "POST") {
     const detail = typeof error.detail === "string" ? error.detail : error.detail?.detail ?? response.statusText;
     throw new ApiError(response.status, error.code ?? error.detail?.code ?? "unknown_error", detail, error.field);
   }
-  return response.json();
+  return asBlob ? response.blob() : response.json();
 }
 
 /** @returns {Promise<Api.CropCatalog>} */
@@ -72,3 +72,9 @@ export const checkPlan = (body) => request("/plan-check", body);
 
 /** @param {Api.RotationSuggestionRequest} body @returns {Promise<Api.RotationSuggestionResponse>} */
 export const suggestRotations = (body) => request("/rotation-suggestions", body);
+
+/**
+ * Informe con todos los planes, alternativas y comparaciones.
+ * @param {object} body @param {"pdf" | "xlsx"} format @returns {Promise<Blob>}
+ */
+export const exportReport = (body, format) => request(`/reports?format=${format}`, body, "POST", true);

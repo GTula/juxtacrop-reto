@@ -1,4 +1,6 @@
-from app.domain.aptitud import candidates, climate_score, cycle_months, evaluate, ramp, rank
+from app.domain.aptitud import (
+    candidates, climate_score, cycle_months, cycle_rainfall_by_year, evaluate, ramp, rank, tercile_rainfall,
+)
 from app.domain.calendario import plantings
 
 # Climatología de NASA POWER para Río Negro (-32,75; -57,7), 2001–2025
@@ -102,3 +104,36 @@ def test_crops_only_fit_their_own_season():
 def test_a_continuing_pasture_fits_in_summer():
     entries = [("2027-winter", "alfalfa")]
     assert evaluate("alfalfa", "2027-summer", entries, CLIMATE)["fits"] is True
+
+
+# ---------- Escenarios seco, normal y húmedo (7.1) ----------
+
+
+def test_cycle_rainfall_crosses_the_year_for_summer_crops():
+    by_year = {2020: [10] * 12, 2021: [20] * 12, 2022: [30] * 12}
+    # Octubre–marzo: 3 meses de un año y 3 del siguiente; 2022 no tiene año siguiente
+    assert cycle_rainfall_by_year([10, 11, 12, 1, 2, 3], by_year) == [90, 150]
+    assert cycle_rainfall_by_year([6, 7, 8], by_year) == [30, 60, 90]
+
+
+def test_terciles_split_years_in_thirds_and_take_the_median():
+    values = list(range(1, 25))  # 24 años: 8 por tercil
+    assert tercile_rainfall(values) == {"dry": 4.5, "normal": 12.5, "wet": 20.5}
+    assert tercile_rainfall([1, 2, 3]) is None  # pocos años
+
+
+def test_main_score_is_the_normal_year_and_average_is_only_a_fallback():
+    import random
+    rng = random.Random(1)
+    by_year = {y: [m * rng.uniform(0.3, 1.7) for m in CLIMATE["rainfall"]] for y in range(2001, 2026)}
+    climate = {**CLIMATE, "rainfallByYear": by_year}
+    result = evaluate("wheat", "2027-winter", [("2026-summer", "soybean")], climate)
+    s = result["scenarios"]
+    assert s["years"] == 25 and s["dry"]["rainfall"] < s["normal"]["rainfall"] < s["wet"]["rainfall"]
+    assert s["dry"]["score"] <= s["normal"]["score"]
+    # El puntaje principal es el del año normal
+    assert result["score"] == s["normal"]["score"]
+    assert result["climate"]["rainfall"]["value"] == s["normal"]["rainfall"]
+    assert "año normal" in result["climate"]["reasons"][1]
+    plain = evaluate("wheat", "2027-winter", [("2026-summer", "soybean")], CLIMATE)
+    assert plain["scenarios"] is None and any("escenarios" in g for g in plain["gaps"])

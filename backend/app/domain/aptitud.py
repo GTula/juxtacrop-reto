@@ -12,7 +12,7 @@ docs/requisitos/motor-aptitud.md.
 import json
 from functools import lru_cache
 from pathlib import Path
-from statistics import mean
+from statistics import mean, median
 
 from app.domain import calendario
 from app.domain.rotacion.rules import check_sequence, season_id, season_index, season_label
@@ -58,11 +58,14 @@ def cycle_months(planting: dict) -> list[int]:
     return months
 
 
-def climate_score(crop_id: str, planting: dict, climate: dict, irrigation: bool) -> dict:
+def climate_score(crop_id: str, planting: dict, climate: dict, irrigation: bool,
+                  rainfall: float | None = None) -> dict:
+    """Puntaje de clima del ciclo. Con `rainfall` usa esa lluvia (la de un escenario) en vez del promedio."""
     crop = _crops()[crop_id]
     months = cycle_months(planting)
     temperature = mean(climate["temperature"][m - 1] for m in months)
-    rainfall = sum(climate["rainfall"][m - 1] for m in months)
+    if rainfall is None:
+        rainfall = sum(climate["rainfall"][m - 1] for m in months)
     t, r, r_abs = crop["temperatureC"], crop["annualRainfallMm"], crop["rainfallAbsoluteMm"]
 
     t_mid = (t["optimalMin"] + t["optimalMax"]) / 2
@@ -70,20 +73,8 @@ def climate_score(crop_id: str, planting: dict, climate: dict, irrigation: bool)
     reasons = [f"Temperatura media del ciclo ({calendario.month_range([months[0], months[-1]])}): "
                f"{temperature:.1f} °C; óptimo del cultivo {t['optimalMin']}–{t['optimalMax']} °C."]
 
-    r_mid = (r["min"] + r["max"]) / 2
-    if crop["needsIrrigation"] and irrigation:
-        r_score = 100.0
-        reasons.append(f"Lluvia del ciclo: {rainfall:.0f} mm; con riego, el agua no limita.")
-    else:
-        r_score = ramp(rainfall, r_abs["min"], r_mid, r_abs["max"])
-        reasons.append(f"Lluvia del ciclo: {rainfall:.0f} mm; óptimo del cultivo {r['min']}–{r['max']} mm.")
-        if rainfall > r_mid:
-            floor = load_config()["climate"]["excessRainFloor"]
-            if r_score < floor:
-                r_score = float(floor)
-                reasons.append("Llueve más que el óptimo: el efecto depende del drenaje del suelo.")
-        elif crop["needsIrrigation"]:
-            reasons.append("Necesita riego: sin riego la lluvia no alcanza.")
+    r_score, rain_reasons = _rain_score(crop, rainfall, irrigation)
+    reasons += rain_reasons
 
     return {
         "score": round(min(t_score, r_score)),
@@ -91,6 +82,70 @@ def climate_score(crop_id: str, planting: dict, climate: dict, irrigation: bool)
         "rainfall": {"value": round(rainfall), "score": round(r_score)},
         "reasons": reasons,
     }
+
+
+def _rain_score(crop: dict, rainfall: float, irrigation: bool) -> tuple[float, list[str]]:
+    r, r_abs = crop["annualRainfallMm"], crop["rainfallAbsoluteMm"]
+    r_mid = (r["min"] + r["max"]) / 2
+    if crop["needsIrrigation"] and irrigation:
+        return 100.0, [f"Lluvia del ciclo: {rainfall:.0f} mm; con riego, el agua no limita."]
+    score = ramp(rainfall, r_abs["min"], r_mid, r_abs["max"])
+    reasons = [f"Lluvia del ciclo: {rainfall:.0f} mm; óptimo del cultivo {r['min']}–{r['max']} mm."]
+    if rainfall > r_mid:
+        floor = load_config()["climate"]["excessRainFloor"]
+        if score < floor:
+            score = float(floor)
+            reasons.append("Llueve más que el óptimo: el efecto depende del drenaje del suelo.")
+    elif crop["needsIrrigation"]:
+        reasons.append("Necesita riego: sin riego la lluvia no alcanza.")
+    return score, reasons
+
+
+# ---------- Escenarios seco, normal y húmedo (tarjeta 7.1) ----------
+
+SCENARIOS = ("dry", "normal", "wet")
+
+
+def cycle_rainfall_by_year(months: list[int], by_year: dict[int, list[float]]) -> list[float]:
+    """Lluvia del ciclo en cada año de la serie (un ciclo que cruza el año suma meses del siguiente)."""
+    out = []
+    for year in sorted(by_year):
+        total, y, ok = 0.0, year, True
+        for i, m in enumerate(months):
+            if i and m < months[i - 1]:
+                y += 1
+            if y not in by_year:
+                ok = False
+                break
+            total += by_year[y][m - 1]
+        if ok:
+            out.append(total)
+    return out
+
+
+def tercile_rainfall(values: list[float]) -> dict | None:
+    """Lluvia típica (mediana) de los años secos, normales y húmedos, separados por terciles.
+
+    Terciles como en los pronósticos estacionales de la OMM y de INUMET: cada categoría
+    tiene un tercio de los años de la serie ("por debajo", "cerca" y "por encima de lo normal").
+    """
+    if len(values) < 9:
+        return None
+    ordered = sorted(values)
+    third = len(ordered) / 3
+    groups = {"dry": ordered[:round(third)], "normal": ordered[round(third):round(2 * third)],
+              "wet": ordered[round(2 * third):]}
+    return {k: median(v) for k, v in groups.items()}
+
+
+def scenario_rainfall(planting: dict, climate: dict) -> tuple[dict, int] | None:
+    """Lluvia del ciclo en un año seco, normal y húmedo, y cuántos años de la serie se usaron."""
+    by_year = climate.get("rainfallByYear")
+    if not by_year:
+        return None
+    values = cycle_rainfall_by_year(cycle_months(planting), by_year)
+    rain = tercile_rainfall(values)
+    return (rain, len(values)) if rain else None
 
 
 # ---------- Suelo (EcoCrop: pH y textura) ----------
@@ -196,15 +251,35 @@ def evaluate(crop_id: str, season: str, entries: list[tuple[str, str]], climate:
             return _discarded(crop_id, fit.reason)
     planting = fit.planting
 
-    climate_part = climate_score(crop_id, planting, climate, irrigation)
+    # El puntaje principal es el de un año normal (tercil del medio); los otros dos se informan aparte.
+    # Sin la serie año a año, se usa la lluvia promedio.
+    scenario_rain = scenario_rainfall(planting, climate)
+    climates = ({k: climate_score(crop_id, planting, climate, irrigation, v) for k, v in scenario_rain[0].items()}
+                if scenario_rain else None)
+    climate_part = climates["normal"] if climates else climate_score(crop_id, planting, climate, irrigation)
+    if climates:
+        climate_part["reasons"][1] = climate_part["reasons"][1].replace(
+            "Lluvia del ciclo:", "Lluvia del ciclo en un año normal:", 1)
     soil_part = soil_score(crop_id, soil)
     rotation_part = rotation_score(entries, season, crop_id)
-    # Como en EcoCrop, el ambiente vale lo que su factor más limitante (clima o suelo)
-    environment = min(climate_part["score"], soil_part["score"]) if soil_part else climate_part["score"]
-    weights = load_config()["weights"]
-    score = round(weights["environment"] * environment + weights["rotation"] * rotation_part["score"])
-    if environment == 0:
-        score = 0  # EcoCrop: fuera de los límites absolutos el cultivo no es apto, por más rotación que tenga
+
+    def combine(climate_value: int) -> int:
+        # Como en EcoCrop, el ambiente vale lo que su factor más limitante (clima o suelo)
+        environment = min(climate_value, soil_part["score"]) if soil_part else climate_value
+        if environment == 0:
+            return 0  # EcoCrop: fuera de los límites absolutos el cultivo no es apto, por más rotación que tenga
+        weights = load_config()["weights"]
+        return round(weights["environment"] * environment + weights["rotation"] * rotation_part["score"])
+
+    score = combine(climate_part["score"])
+    scenarios = None
+    if climates:
+        scenarios = {k: {"rainfall": climates[k]["rainfall"]["value"], "score": combine(climates[k]["score"])}
+                     for k in SCENARIOS}
+        scenarios["years"] = scenario_rain[1]
+    else:
+        gaps.append("Sin la serie de lluvia año a año: se usó la lluvia promedio y no se calcularon "
+                    "los escenarios seco, normal y húmedo.")
     if soil_part is None:
         gaps.append("Sin datos de suelo para esta parcela: el puntaje no considera pH ni textura.")
 
@@ -218,6 +293,7 @@ def evaluate(crop_id: str, season: str, entries: list[tuple[str, str]], climate:
         "light": _light(score),
         "climate": climate_part,
         "soil": soil_part,
+        "scenarios": scenarios,
         "rotation": {"score": rotation_part["score"],
                      "findings": [{"severity": f["severity"], "title": f["title"]} for f in rotation_part["findings"]]},
         "reasons": climate_part["reasons"] + (soil_part["reasons"] if soil_part else [])
@@ -228,7 +304,7 @@ def evaluate(crop_id: str, season: str, entries: list[tuple[str, str]], climate:
 
 def _discarded(crop_id: str, reason: str) -> dict:
     return {"crop": crop_id, "fits": False, "planting": None, "score": None, "light": None,
-            "climate": None, "soil": None, "rotation": None, "reasons": [reason], "gaps": []}
+            "climate": None, "soil": None, "scenarios": None, "rotation": None, "reasons": [reason], "gaps": []}
 
 
 def _light(score: int) -> str:

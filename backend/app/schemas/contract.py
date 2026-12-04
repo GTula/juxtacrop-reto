@@ -96,6 +96,8 @@ class Constraints(BaseModel):
     irrigation: bool = False
     specializedMachinery: bool = False
     livestock: bool = False
+    # Preferencias del productor para el generador
+    excludedCrops: list[str] = Field(default_factory=list)  # cultivos que no quiere o no puede sembrar
 
 
 class RotationCheckRequest(BaseModel):
@@ -120,6 +122,20 @@ class PlanCheckRequest(BaseModel):
     plot: Plot
     history: PlotHistory
     plan: list[PlanSeason] = Field(min_length=1, max_length=12)
+    constraints: Constraints = Field(default_factory=Constraints)
+
+
+class ReportPlot(Plot):
+    name: str = Field(default="", max_length=80)
+    plan: list[PlanSeason] = Field(default_factory=list, max_length=12)  # plan actual (con los cambios del productor)
+
+
+class ReportRequest(BaseModel):
+    field: Polygon
+    plots: list[ReportPlot] = Field(min_length=1)
+    history: list[PlotHistory]
+    startSeason: str | None = Field(default=None, pattern=SEASON_PATTERN)
+    place: str | None = Field(default=None, max_length=120)
     constraints: Constraints = Field(default_factory=Constraints)
 
 
@@ -244,6 +260,7 @@ class Alternative(BaseModel):
     score: int = Field(ge=0, le=100)
     light: Literal["green", "yellow", "red"]
     assignments: list[PlannedSeason]
+    scenarios: "PlanScenarios | None" = None
     reason: str
     evidence: list[Evidence]
     benefits: list[str]
@@ -318,6 +335,25 @@ class RotationPart(BaseModel):
     findings: list[dict]  # {severity, title}
 
 
+class ScenarioScore(BaseModel):
+    rainfall: int  # mm del ciclo en un año típico de ese tercil
+    score: int = Field(ge=0, le=100)
+
+
+class Scenarios(BaseModel):
+    """Escenarios seco, normal y húmedo (7.1): terciles de la lluvia del ciclo, 2001–2025."""
+    dry: ScenarioScore
+    normal: ScenarioScore
+    wet: ScenarioScore
+    years: int  # años de la serie usados
+
+
+class PlanScenarios(BaseModel):
+    dry: int
+    normal: int
+    wet: int
+
+
 class CropSuitability(BaseModel):
     crop: str
     fits: bool  # False si no entra por fechas o por una pastura que sigue
@@ -326,6 +362,7 @@ class CropSuitability(BaseModel):
     light: Literal["green", "yellow", "red"] | None
     climate: ClimatePart | None
     soil: SoilPart | None = None
+    scenarios: Scenarios | None = None
     rotation: RotationPart | None
     reasons: list[str]
     gaps: list[str]
@@ -379,6 +416,7 @@ class UnavailableResponse(BaseModel):
     detail: str
 
 
+Alternative.model_rebuild()
 PlotSuggestions.model_rebuild()
 RotationSuggestionResponse.model_rebuild()
 PlotSoil.model_rebuild()
@@ -394,6 +432,7 @@ class SeasonCheck(BaseModel):
 class PlanCheckResponse(BaseModel):
     seasons: list[SeasonCheck]
     score: int | None
+    scenarios: PlanScenarios | None = None
     light: Literal["green", "yellow", "red"] | None
     benefits: list[str]
     risks: list[str]

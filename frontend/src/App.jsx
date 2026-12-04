@@ -8,6 +8,7 @@ import "./app.css";
 import logoMark from "./assets/logo-mark.svg";
 import { CROP_DRAG_TYPE, CropDock, PlanBar, SeasonPanel, planningSeasons, usePlanning } from "./components/RotationPlanner.jsx";
 import Tour from "./components/Tour.jsx";
+import Preferences, { DEFAULT_PREFS } from "./components/Preferences.jsx";
 import { SAMPLE_PLACE, sampleFarm } from "./utils/sampleFarm.js";
 import DrawBar from "./components/DrawBar.jsx";
 import FieldPanel from "./components/FieldPanel.jsx";
@@ -16,12 +17,21 @@ import HistoryDialog from "./components/HistoryDialog.jsx";
 import SearchCard from "./components/SearchCard.jsx";
 import { useDrawing } from "./hooks/useDrawing.js";
 import { useFieldLayers } from "./hooks/useFieldLayers.js";
-import { getCrops, saveField } from "./services/api.js";
+import { exportReport, getCrops, saveField } from "./services/api.js";
 import { formatHa } from "./utils/format.js";
 import { addPlot, areaHa, splitField } from "./utils/geometry.js";
 
 const START = [-33.1, -56.0];
 const DRAFT_KEY = "juxtacrop.draft";
+const PREFS_KEY = "juxtacrop.prefs";
+
+function loadPrefs() {
+  try {
+    return { ...DEFAULT_PREFS, ...JSON.parse(sessionStorage.getItem(PREFS_KEY) ?? "{}") };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
 const EMPTY = { field: null, plots: [] };
 
 // El borrador se conserva en la pestaña
@@ -49,7 +59,9 @@ export default function App() {
   const [{ field, plots }, setDraft] = useState(loadDraft);
   const [selectedId, setSelectedId] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [irrigation, setIrrigation] = useState(false);
+  const [prefs, setPrefs] = useState(loadPrefs);
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  const [year, setYear] = useState("normal"); // escenario de lluvia que se muestra
   const [playing, setPlaying] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [sheet, setSheet] = useState(null); // "season" | "climate" | "field" | null
@@ -63,6 +75,7 @@ export default function App() {
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
+  const [exporting, setExporting] = useState("");
 
   const notify = useCallback((text) => setToast({ text }), []);
   const catalogRef = useRef(catalog);
@@ -201,7 +214,15 @@ export default function App() {
 
   const showPlanner = Boolean(historyPlot) && !drawing.mode;
   const currentSeason = seasons.find((s) => s.id === season) ?? seasons[0];
-  const { suggestions, checks } = usePlanning({ field, plots, seasons, irrigation, onApply: applyAlternative, notify });
+  const { suggestions, checks } = usePlanning({ field, plots, seasons, prefs, onApply: applyAlternative, notify });
+
+  useEffect(() => {
+    try { sessionStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* solo en memoria */ }
+  }, [prefs]);
+  // Con las parcelas listas, antes de la primera recomendación se piden las preferencias
+  useEffect(() => {
+    if (plots.length && !prefs.confirmed && !drawing.mode && catalog.length && !tourOpen) setPrefsOpen(true);
+  }, [plots.length, prefs.confirmed, drawing.mode, catalog.length, tourOpen]);
 
   useEffect(() => { loadCatalog(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -293,13 +314,42 @@ export default function App() {
       enter: () => { if (!field) setSearchOpen(true); }, ready: () => Boolean(place || field), waiting: "Elegí una localidad o el campo de ejemplo." },
     { title: "Dibujá el campo y sus parcelas", text: "En «Campo» dibujás el borde marcando las esquinas en el mapa, y después lo dividís en parcelas.", target: ".side-sheet.left, .top-right",
       enter: () => setSheet("field"), ready: () => plots.length > 0, waiting: "Creá al menos una parcela." },
+    { title: "Contanos cómo trabajás", text: "Antes de recomendar, elegís qué cultivos estás dispuesto a sembrar y si tenés riego. Lo cambiás cuando quieras en «···».", target: ".prefs-card, .plan-bar",
+      enter: () => setSheet(null) },
     { title: "Elegí la parcela y la rotación", text: "Abajo elegís la parcela y una de las rotaciones recomendadas, con su puntaje de 0 a 100.", target: ".plan-bar", enter: () => setSheet(null) },
+    { title: "¿Y si el año viene seco?", text: "En «Año» ves cómo cambian los puntajes en un año seco, normal o húmedo: cada uno es un año típico de un tercio de los años 2001–2025. Sirve para elegir una rotación que aguante una seca.", target: "#rbYear" },
     { title: "Mirá cada temporada", text: "Tocá una temporada de abajo: a la derecha ves por qué conviene ese cultivo, con el clima, el suelo y la rotación.", target: "#rbCircles" },
     { title: "Armá tu propio plan", text: "A la izquierda están los cultivos que mejor encajan en esa temporada. Arrastralos a una parcela del mapa o a una temporada de abajo, o tocalos para elegirlos.", target: ".crop-dock" },
     { title: "Simulá los 3 años", text: "Con el botón de play el mapa muestra cómo cambia cada parcela temporada a temporada.", target: "#simBtn" },
-    { title: "Listo", text: "En «Clima y suelo» tenés los datos de la parcela. En «···» cargás el historial o aplicás la rotación a todas las parcelas. Revisá las decisiones con un agrónomo.", target: ".top-right" },
+    { title: "Listo", text: "En «Clima y suelo» tenés los datos de la parcela. En «Exportar» descargás el informe en PDF o Excel. En «···» cambiás tus preferencias, cargás el historial o aplicás la rotación a todas las parcelas. Revisá las decisiones con un agrónomo.", target: ".top-right" },
   ];
 
+
+  async function exportPlans(format) {
+    setExporting(format);
+    try {
+      const blob = await exportReport({
+        field, place: place?.name ?? null, startSeason: seasons[0].id,
+        plots: plots.map((p) => ({
+          id: p.id, name: p.name, geometry: p.geometry,
+          plan: seasons.map((s) => ({ season: s.id, crop: p.plan?.[s.id]?.id ?? null })),
+        })),
+        history: plots.map((p) => p.history ?? { plotId: p.id, status: "unknown", entries: [] }),
+        constraints: { irrigation: prefs.irrigation, excludedCrops: prefs.excludedCrops },
+      }, format);
+      const url = URL.createObjectURL(blob);
+      const link = Object.assign(document.createElement("a"), {
+        href: url, download: `juxtacrop-plan-${new Date().toISOString().slice(0, 10)}.${format}`,
+      });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      notify(format === "pdf" ? "Informe PDF descargado." : "Planilla Excel descargada.");
+    } catch (error) {
+      notify(`No se pudo exportar. ${error.message}`);
+    } finally {
+      setExporting("");
+    }
+  }
 
   function saveHistory(history, allPlots) {
     setDraft((current) => ({
@@ -333,6 +383,16 @@ export default function App() {
       <nav className="top-right" aria-label="Herramientas">
         <button type="button" className={`top-btn ${sheet === "field" || !historyPlot ? "on" : ""}`} onClick={() => setSheet(sheet === "field" ? null : "field")}>Campo</button>
         <button type="button" className={`top-btn ${sheet === "climate" ? "on" : ""}`} disabled={!field} onClick={() => setSheet(sheet === "climate" ? null : "climate")}>Clima y suelo</button>
+        <details className="export-menu">
+          <summary className={`top-btn ${!plots.length || !prefs.confirmed ? "off" : ""}`}>{exporting ? "Exportando…" : "Exportar"}</summary>
+          <div className="export-pop">
+            <p>Todos los planes, alternativas y comparaciones, con escenarios seco, normal y húmedo.</p>
+            <button type="button" disabled={Boolean(exporting) || !plots.length || !prefs.confirmed} onClick={(e) => { e.currentTarget.closest("details").open = false; exportPlans("pdf"); }}>
+              <strong>PDF</strong><span>Informe para leer o imprimir</span></button>
+            <button type="button" disabled={Boolean(exporting) || !plots.length || !prefs.confirmed} onClick={(e) => { e.currentTarget.closest("details").open = false; exportPlans("xlsx"); }}>
+              <strong>Excel</strong><span>Todas las tablas para analizar</span></button>
+          </div>
+        </details>
         <button type="button" className="tour-help" onClick={() => setTourOpen(true)}>Tutorial</button>
       </nav>
       {showSearch && (
@@ -369,12 +429,12 @@ export default function App() {
       )}
 
       {showPlanner && sheet !== "field" && (
-        <CropDock plot={historyPlot} season={currentSeason} check={checks[historyPlot.id]} catalog={catalog}
+        <CropDock plot={historyPlot} season={currentSeason} check={checks[historyPlot.id]} catalog={catalog} excluded={prefs.excludedCrops} year={year}
           onAssign={(id) => assignCrop(historyPlot.id, { id })} />
       )}
 
       {sheet === "season" && historyPlot && (
-        <SeasonPanel plot={historyPlot} season={currentSeason} check={checks[historyPlot.id]} catalog={catalog}
+        <SeasonPanel plot={historyPlot} season={currentSeason} check={checks[historyPlot.id]} catalog={catalog} year={year}
           onAssign={(id) => assignCrop(historyPlot.id, { id })} onClose={() => setSheet(null)} />
       )}
 
@@ -382,14 +442,19 @@ export default function App() {
         <PlanBar
           plot={historyPlot} plots={plots} seasons={seasons} season={season}
           check={checks[historyPlot.id]} checks={checks} suggestions={suggestions} catalog={catalog}
-          playing={playing} irrigation={irrigation}
+          playing={playing}
+          waiting={!prefs.confirmed} year={year} onYear={setYear}
           onPlay={() => { if (!playing) setSeason(seasons[0].id); setPlaying(!playing); }}
           onSeason={(id) => { setPlaying(false); setSeason(id); setSheet("season"); }}
           onSelectPlot={setSelectedId}
           onApply={applyAlternative} onApplyAll={applyAll} onVary={varyAll}
           onAssign={(id, seasonId) => { setSeason(seasonId); assignCrop(historyPlot.id, { id }, seasonId); }}
-          onHistory={() => setHistoryOpen(true)} onIrrigation={setIrrigation}
+          onHistory={() => setHistoryOpen(true)} onPrefs={() => setPrefsOpen(true)}
         />
+      )}
+      {prefsOpen && catalog.length > 0 && (
+        <Preferences prefs={prefs} catalog={catalog} onClose={() => setPrefsOpen(false)}
+          onSave={(next) => { setPrefs(next); setPrefsOpen(false); }} />
       )}
       {tourOpen && <Tour steps={tourSteps} onClose={() => setTourOpen(false)} />}
       {historyOpen && historyPlot && (

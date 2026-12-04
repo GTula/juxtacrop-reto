@@ -1,4 +1,6 @@
-from fastapi import APIRouter, HTTPException, Query
+from datetime import date
+
+from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, Field, model_validator
 
 from concurrent.futures import ThreadPoolExecutor
@@ -6,15 +8,17 @@ from concurrent.futures import ThreadPoolExecutor
 from shapely.geometry import shape
 
 from app.core.errors import InvalidInput
-from app.domain import aptitud, generador
+from app.domain import aptitud, generador, informe
 from app.domain.rotacion import check_sequence
 from app.services.climatology import get_climatology
 from app.services.site import plot_site
 from app.services.vegetation import get_ndvi
 from app.schemas import contract as c
 from app.services import mocks
-from app.domain.rotacion.rules import season_index
+from app.domain.rotacion.rules import season_id, season_index
 from app.services.catalog import crop_ids, load_catalog
+from app.services.export.excel import build_xlsx
+from app.services.export.pdf import build_pdf
 from app.services.weather import get_conditions
 from app.services.locations import search_locations
 from app.services.validation import validate_field, validate_history, validate_plans
@@ -130,11 +134,42 @@ def _field_context(request) -> tuple[dict, dict, list[dict]]:
     return climate, history, sites
 
 
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@router.post("/reports", response_class=Response,
+             responses={200: {"content": {"application/pdf": {}, XLSX: {}}}})
+def report(request: c.ReportRequest, format: str = Query("pdf", pattern="^(pdf|xlsx)$")):
+    """Informe con los planes de todas las parcelas, sus alternativas y la comparación, en PDF o Excel."""
+    for i, crop in enumerate(request.constraints.excludedCrops):
+        if crop not in crop_ids():
+            raise InvalidInput("unknown_crop", f"constraints.excludedCrops.{i}", f"Cultivo fuera del catálogo: {crop}")
+    for p, plot in enumerate(request.plots):
+        for i, item in enumerate(plot.plan):
+            if item.crop is not None and item.crop not in crop_ids():
+                raise InvalidInput("unknown_crop", f"plots.{p}.plan.{i}.crop", f"Cultivo fuera del catálogo: {item.crop}")
+    climate, history, sites = _field_context(request)
+    start = request.startSeason or generador.next_season()
+    seasons = [season_id(season_index(start) + k) for k in range(generador.load_config()["horizonSeasons"])]
+    content = informe.build(
+        place=request.place, field=request.field.model_dump(),
+        plots=[{"id": p.id, "name": p.name, "geometry": p.geometry.model_dump(),
+                "plan": {item.season: item.crop for item in p.plan}} for p in request.plots],
+        history=history, sites=sites, climate=climate, start=start, seasons=seasons,
+        irrigation=request.constraints.irrigation, excluded=request.constraints.excludedCrops)
+    if format == "xlsx":
+        body, media, ext = build_xlsx(content), XLSX, "xlsx"
+    else:
+        body, media, ext = build_pdf(content), "application/pdf", "pdf"
+    name = f"juxtacrop-plan-{date.today().isoformat()}.{ext}"
+    return Response(body, media_type=media, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
 COMMON_GAPS = [
     "La pendiente se informa pero no puntúa: para eso hay que estimar la erosión con USLE/RUSLE, "
     "como exige el MGAP en los planes de uso.",
     "El drenaje del suelo no entra en el puntaje (SoilGrids no lo da).",
-    "El clima es el promedio de 25 años: no considera años secos o húmedos (eso es la etapa 7).",
+    "Los escenarios seco, normal y húmedo cambian solo la lluvia; no modelan años secos seguidos.",
 ]
 
 
@@ -179,6 +214,9 @@ def plan_check(request: c.PlanCheckRequest):
 
 @router.post("/rotation-suggestions", response_model=c.RotationSuggestionResponse)
 def rotation_suggestions(request: c.RotationSuggestionRequest):
+    for i, crop in enumerate(request.constraints.excludedCrops):
+        if crop not in crop_ids():
+            raise InvalidInput("unknown_crop", f"constraints.excludedCrops.{i}", f"Cultivo fuera del catálogo: {crop}")
     climate, history, sites = _field_context(request)
     start = request.startSeason or generador.next_season()
     return {
@@ -189,9 +227,10 @@ def rotation_suggestions(request: c.RotationSuggestionRequest):
             {"plotId": plot.id,
              "site": site,
              "alternatives": generador.generate(history[plot.id], climate, site["soil"],
-                                                request.constraints.irrigation, start)}
+                                                request.constraints.irrigation, start,
+                                                request.constraints.excludedCrops)}
             for plot, site in zip(request.plots, sites)
         ],
-        "gaps": COMMON_GAPS + ["Las prioridades del productor todavía no cambian el resultado (tarjeta 8.2)."],
+        "gaps": COMMON_GAPS,
         "sources": list(aptitud.load_config()["sources"].values()),
     }
