@@ -1,0 +1,273 @@
+{
+  "description": "Calendario de siembra y cosecha por cultivo (tarjeta 6.1). Justificación y fuentes en docs/requisitos/calendario-cultivos.md. Meses 1 a 12; los rangos [desde, hasta] pueden cruzar el fin de año. 'verified': false = sin fuente uruguaya leída en el documento original.",
+  "plantingTypes": {
+    "winter": "Cultivo de invierno: se siembra en otoño y se cosecha a fines de primavera.",
+    "first": "Verano de primera: se siembra en primavera con la chacra libre o tras una cobertura.",
+    "second": "Verano de segunda: se siembra en diciembre, después de cosechar un cultivo de invierno.",
+    "cover": "Cobertura de invierno: se siembra en otoño y se suprime en primavera, antes del verano.",
+    "pasture": "Pastura: se siembra en otoño y ocupa la chacra varias temporadas."
+  },
+  "crops": {
+    "wheat": {
+      "plantings": [
+        {
+          "type": "winter",
+          "sowing": [
+            5,
+            7
+          ],
+          "harvest": [
+            11,
+            12
+          ],
+          "verified": true
+        }
+      ]
+    },
+    "barley": {
+      "plantings": [
+        {
+          "type": "winter",
+          "sowing": [
+            5,
+            6
+          ],
+          "harvest": [
+            11,
+            12
+          ],
+          "verified": true
+        }
+      ]
+    },
+    "canola": {
+      "plantings": [
+        {
+          "type": "winter",
+          "sowing": [
+            4,
+            6
+          ],
+          "harvest": [
+            11,
+            11
+          ],
+          "verified": true
+        }
+      ]
+    },
+    "pea": {
+      "plantings": [
+        {
+          "type": "winter",
+          "sowing": [
+            6,
+            7
+          ],
+          "harvest": [
+            11,
+            12
+          ],
+          "verified": false
+        }
+      ],
+      "note": "Sin fuente uruguaya; no se usa en las sugerencias.",
+      "suggest": false
+    },
+    "oats": {
+      "plantings": [
+        {
+          "type": "cover",
+          "sowing": [
+            4,
+            6
+          ],
+          "end": [
+            10,
+            11
+          ],
+          "verified": true
+        }
+      ]
+    },
+    "ryegrass": {
+      "plantings": [
+        {
+          "type": "cover",
+          "sowing": [
+            4,
+            6
+          ],
+          "end": [
+            10,
+            11
+          ],
+          "verified": true
+        }
+      ]
+    },
+    "vetch": {
+      "plantings": [
+        {
+          "type": "cover",
+          "sowing": [
+            4,
+            5
+          ],
+          "end": [
+            10,
+            11
+          ],
+          "verified": true
+        }
+      ],
+      "note": "La fecha de supresión se asume igual a la de la avena."
+    },
+    "soybean": {
+      "plantings": [
+        {
+          "type": "first",
+          "sowing": [
+            10,
+            11
+          ],
+          "harvest": [
+            4,
+            5
+          ],
+          "verified": false
+        },
+        {
+          "type": "second",
+          "sowing": [
+            12,
+            12
+          ],
+          "harvest": [
+            4,
+            6
+          ],
+          "verified": true
+        }
+      ],
+      "note": "Soja de primera sin verificar en documento (solo resumen de INIA y Udelar)."
+    },
+    "corn": {
+      "plantings": [
+        {
+          "type": "first",
+          "sowing": [
+            10,
+            10
+          ],
+          "harvest": [
+            3,
+            5
+          ],
+          "verified": true
+        },
+        {
+          "type": "second",
+          "sowing": [
+            12,
+            12
+          ],
+          "harvest": [
+            4,
+            6
+          ],
+          "verified": true
+        }
+      ]
+    },
+    "sorghum": {
+      "plantings": [
+        {
+          "type": "first",
+          "sowing": [
+            10,
+            11
+          ],
+          "harvest": [
+            3,
+            5
+          ],
+          "verified": true
+        },
+        {
+          "type": "second",
+          "sowing": [
+            12,
+            12
+          ],
+          "harvest": [
+            4,
+            6
+          ],
+          "verified": true
+        }
+      ]
+    },
+    "sunflower": {
+      "plantings": [
+        {
+          "type": "first",
+          "sowing": [
+            10,
+            11
+          ],
+          "harvest": [
+            2,
+            4
+          ],
+          "verified": false
+        }
+      ],
+      "note": "Sin fuente uruguaya verificada; se usa con aviso."
+    },
+    "rice": {
+      "plantings": [
+        {
+          "type": "first",
+          "sowing": [
+            10,
+            11
+          ],
+          "harvest": [
+            3,
+            4
+          ],
+          "verified": true
+        }
+      ]
+    },
+    "alfalfa": {
+      "plantings": [
+        {
+          "type": "pasture",
+          "sowing": [
+            4,
+            5
+          ],
+          "seasons": 6,
+          "verified": true
+        }
+      ],
+      "note": "6 temporadas (3 años) es un valor provisorio: las praderas rara vez pasan de 4 años."
+    },
+    "redclover": {
+      "plantings": [
+        {
+          "type": "pasture",
+          "sowing": [
+            4,
+            5
+          ],
+          "seasons": 4,
+          "verified": true
+        }
+      ],
+      "note": "Unos 2 años (4 temporadas)."
+    }
+  }
+}

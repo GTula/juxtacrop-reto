@@ -1,0 +1,66 @@
+{
+  "description": "Motor de aptitud (tarjeta 6.3). Método y fuentes en docs/requisitos/motor-aptitud.md. Los pesos y umbrales son provisorios hasta la revisión con experto (tarjeta 6.5).",
+  "weights": {
+    "environment": 0.7,
+    "rotation": 0.3
+  },
+  "slopeValidatedMaxPercent": 9,
+  "slopeNote": "La erosión con USLE/RUSLE está validada experimentalmente en Uruguay para pendientes de 0 a 9 % (DINACEA, 2022).",
+  "rotation": {
+    "start": 100,
+    "alert": -50,
+    "warning": -25,
+    "info": 0,
+    "positive": 10
+  },
+  "climate": {
+    "excessRainFloor": 50,
+    "excessRainNote": "Ajuste propio: la lluvia por encima del óptimo de EcoCrop no baja el puntaje de lluvia de 50, porque su efecto depende del drenaje del suelo (que EcoCrop trata aparte). Sin esto, el sorgo granífero (máximo EcoCrop: 700 mm) daría 0 en Uruguay, donde se cultiva."
+  },
+  "lights": {
+    "green": 70,
+    "yellow": 40
+  },
+  "sources": {
+    "ecocrop-method": {
+      "name": "Brown, Redhead, Pywell y Price, EcoCrop Climatic Crop Suitability Scoring (OpenCLIM)",
+      "url": "https://github.com/OpenCLIM/ecocrop",
+      "local": false
+    },
+    "ecocrop-db": {
+      "name": "FAO EcoCrop (parámetros de cada cultivo)",
+      "url": "https://gaez.fao.org/pages/ecocrop",
+      "local": false
+    },
+    "power-climatology": {
+      "name": "NASA POWER, lluvia mensual 2001–2025",
+      "url": "https://power.larc.nasa.gov/",
+      "local": false
+    },
+    "era5": {
+      "name": "ERA5 (ECMWF) vía Open-Meteo, temperatura mensual 2001–2025",
+      "url": "https://open-meteo.com/en/docs/historical-weather-api",
+      "local": false
+    },
+    "soilgrids": {
+      "name": "ISRIC SoilGrids 2.0 (textura, pH y carbono, 250 m)",
+      "url": "https://soilgrids.org/",
+      "local": false
+    },
+    "coneat": {
+      "name": "MGAP, índices y grupos CONEAT",
+      "url": "https://dgrn.mgap.gub.uy/arcgis/rest/services/CONEAT",
+      "local": true
+    },
+    "dinacea-erosion": {
+      "name": "Ministerio de Ambiente (DINACEA), análisis del modelo USLE/RUSLE, 2022",
+      "url": "https://www.ambiente.gub.uy/oan/wp-content/uploads/2023/03/IRN-ID-1-04-DINACEA-Informe-Analisis-Sensibilidad-Distintas-Variables-Entrada-Modelo-Analisis-Incertidumbre-Resultados-Entregable1-2022.pdf",
+      "local": true
+    },
+    "mgap-planes-uso": {
+      "name": "MGAP, Planes de uso y manejo de suelos",
+      "url": "https://www.gub.uy/ministerio-ganaderia-agricultura-pesca/politicas-y-gestion/planes-uso-manejo-suelos",
+      "local": true
+    }
+  }
+}
