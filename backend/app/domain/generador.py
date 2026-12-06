@@ -160,7 +160,7 @@ def _describe(plan: list[dict], history: list[tuple[str, str]], rank: int) -> di
         label = season_label(p["season"]).capitalize()
         if p["continues"]:
             evidence.append({"statement": f"{label}: {aptitud._name(p['crop'])} (sigue la pastura)",
-                             "value": "—", "source": "Calendario (6.1)"})
+                             "value": "—", "source": "Calendario de cultivos: duración de la pastura"})
             continue
         result = p["result"]
         evidence.append({

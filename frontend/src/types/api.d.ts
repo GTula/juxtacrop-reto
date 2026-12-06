@@ -168,11 +168,11 @@ export interface Crop {
   ph: { min: number; optimalMin: number; optimalMax: number; max: number };
   /** EcoCrop TEXT (óptimas) y TEXTR (aceptables) */
   texture: { optimal: SoilTexture[]; range: SoilTexture[] };
-  waterUseMm: number;
+  waterUseMm: number | null;
   cycleDays: { min: number; max: number };
   nitrogenFixation: 0 | 1 | 2;
   needsIrrigation: boolean;
-  ecocropCode: number;
+  ecocropCode: number | number[];
 }
 
 export interface CropCatalog {

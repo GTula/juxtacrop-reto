@@ -35,3 +35,11 @@ def test_tercile_agreement():
     reversed_ = tercile_agreement(station, {y: -v for y, v in station.items()})
     assert reversed_["opposite"] > 0.6
     assert tercile_agreement({2000: 1.0}, {2000: 1.0}) is None
+
+
+def test_monthly_tercile_agreement_uses_each_calendar_month():
+    from app.domain.validacion import monthly_tercile_agreement
+    station = {(2000 + i, m): float(i * m) for i in range(8) for m in (1, 7)}
+    perfect = monthly_tercile_agreement(station, {k: v + 3 for k, v in station.items()})
+    assert perfect["months"] == 16 and perfect["agreement"] == 1 and perfect["opposite"] == 0
+    assert monthly_tercile_agreement({(2000, 1): 1.0}, {(2000, 1): 1.0}) is None

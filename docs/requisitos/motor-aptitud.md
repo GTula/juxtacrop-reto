@@ -101,3 +101,25 @@ La alternativa que mejor puntúa en año seco, si no es la recomendada, se marca
 **Limitaciones.**
 - El año húmedo casi no baja el puntaje: el exceso de lluvia tiene un piso de 50 porque su efecto depende del drenaje del suelo, que todavía no se mide (se podría tomar de los grupos CONEAT).
 - Cada temporada se evalúa con su propio tercil: no modela años secos seguidos ni la relación entre el invierno y el verano de un mismo año.
+
+## Respuestas del agrónomo que no se aplicaron
+
+Un ingeniero agrónomo contestó un cuestionario (2026). Criterio del proyecto: **prima la fuente publicada y los
+datos medidos**; la respuesta de una persona no cambia una regla ni un parámetro que tenga fuente. Por eso:
+
+| Lo que dijo | Qué hace la app | Por qué |
+|---|---|---|
+| Avisar desde 6 % de pendiente y no hacer agricultura sobre 12 % | La pendiente se informa y avisa pasando 9 % | 9 % es el límite validado de la erosión en Uruguay (DINACEA [6]); 6 y 12 % no tienen fuente publicada |
+| Corregir varias fechas del calendario (maíz, girasol, arroz, segunda, coberturas, colza, soja) | Calendario sin cambios | Las fechas de `calendario.json` salen de ensayos de INIA y de la bibliografía citada en `calendario-cultivos.md`; las suyas no tienen fuente |
+| Girasol de segunda | No se permite | Sin fuente uruguaya para fechas de siembra ni de cosecha |
+| La alfalfa no se limita por arcilla sino por anegamiento | Sigue sin tolerar texturas pesadas | Es el rango de EcoCrop (FAO) [2]; el drenaje no lo tenemos |
+| Esclerotinia: no se define el intervalo solo por ese factor | Sigue como aviso | INTA recomienda no incluir otros hospedantes en la rotación del girasol (INTA Pergamino, ver `reglas-rotacion.md`); el intervalo de 3 años es orientativo |
+| En año lluvioso sufren trigo y cebada | No se modela | No hay un dato que diga cuánto baja el puntaje; sería inventar el tamaño del castigo |
+| Selector de sistema de producción | No se agregó | Las reglas de cada sistema (cuánta pradera) serían inventadas |
+
+Sí se aplicó la **pradera mezcla** (festuca, trébol blanco y lotus): sus parámetros son los de EcoCrop (códigos
+6102, 2105 y 7410, intersección de los rangos de las tres especies). Su siembra y duración se toman de la alfalfa,
+porque no hay fuente propia (queda marcada como sin verificar).
+
+Quedan como trabajo futuro, con fuente: fecha de siembra elegida por el productor, historial de herbicidas, plagas
+y enfermedades, y capacidad de uso del suelo (CUS) como criterio.

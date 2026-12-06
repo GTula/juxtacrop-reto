@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Preferences, { DEFAULT_PREFS } from "../../src/components/Preferences.jsx";
-import { CropDock, planningSeasons, scoreIn, seasonFromIndex } from "../../src/components/RotationPlanner.jsx";
+import { CropDock, PlanPanel, explainPlan, planningSeasons, scoreIn, seasonFromIndex } from "../../src/components/RotationPlanner.jsx";
 
 afterEach(cleanup);
 
@@ -60,5 +60,35 @@ describe("preferencias", () => {
     for (const id of ["wheat", "barley", "oats"]) fireEvent.click(screen.getByRole("button", { name: new RegExp(id) }));
     expect(screen.getByRole("button", { name: "Generar rotaciones" }).disabled).toBe(true);
     expect(screen.getByText(/al menos 3 cultivos/)).toBeTruthy();
+  });
+});
+
+describe("por qué esta rotación (RF-16)", () => {
+  const plot = { id: "p1", name: "Parcela 1", planSource: "a1" };
+  const alt = {
+    id: "a1", score: 71, scenarios: { dry: 52, normal: 71, wet: 72 }, reason: "Puntaje medio 71.",
+    evidence: [{ statement: "Invierno 2027: Trigo", value: "74/100", source: "Motor de aptitud" }],
+    benefits: ["Bien: soja antes de trigo."], risks: ["Trigo 2 inviernos seguidos."], gaps: ["No considera precios."],
+  };
+
+  it("muestra los cinco apartados de la alternativa elegida", () => {
+    render(<PlanPanel plot={plot} alts={[alt]} catalog={[]} onClose={() => {}} />);
+    for (const t of ["Motivo", "Evidencia", "Beneficios", "Riesgos", "Vacíos de información"]) screen.getByText(t);
+    screen.getByText("Puntaje medio 71.");
+    screen.getByText("74/100");
+    screen.getByText("Fuente: Motor de aptitud");
+    screen.getByText("No considera precios.");
+  });
+
+  it("explica un plan propio con el chequeo del plan", () => {
+    const check = {
+      score: 60, scenarios: { dry: 40, normal: 60, wet: 62 }, benefits: [], risks: ["Riesgo"],
+      empty: ["2028-winter"],
+      seasons: [{ season: "2027-winter", chosen: { crop: "wheat", fits: true, score: 60, gaps: ["Sin dato X"] } }],
+    };
+    const info = explainPlan({ ...plot, planSource: "custom" }, [alt], check, [{ id: "wheat", name: "Trigo" }]);
+    expect(info.title).toBe("Mi plan");
+    expect(info.evidence[0]).toMatchObject({ statement: "Invierno 2027: Trigo", value: "60/100" });
+    expect(info.gaps).toEqual(["Sin cultivo elegido en Invierno 2028.", "Sin dato X"]);
   });
 });

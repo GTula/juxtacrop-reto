@@ -47,7 +47,7 @@
       "enabled": true,
       "warningAt": 2,
       "alertAt": 3,
-      "skip": ["canola", "alfalfa", "redclover"],
+      "skip": ["canola", "alfalfa", "redclover", "pasturemix"],
       "sources": {
         "soybean": ["ernst-anii"],
         "rice": ["inia-arroz"],
@@ -77,13 +77,13 @@
     },
     "noPastureOrCover": {
       "enabled": true,
-      "protective": ["alfalfa", "redclover", "vetch", "oats", "ryegrass"],
+      "protective": ["alfalfa", "redclover", "pasturemix", "vetch", "oats", "ryegrass"],
       "minKnownSeasons": 4,
       "sources": ["inia-carbono"]
     },
     "legumeCredit": {
       "enabled": true,
-      "legumes": ["soybean", "pea", "vetch", "redclover", "alfalfa"],
+      "legumes": ["soybean", "pea", "vetch", "redclover", "alfalfa", "pasturemix"],
       "followers": ["corn", "sorghum", "rice", "wheat", "barley", "oats", "ryegrass"],
       "sources": {
         "vetch": ["inia-cobertura"],

@@ -63,7 +63,7 @@ const SHAPES = {
 const KIND = {
   wheat: "grain", barley: "grain", oats: "grain", ryegrass: "grain", sorghum: "grain",
   corn: "corn", soybean: "pod", pea: "pod", vetch: "pod",
-  sunflower: "sunflower", canola: "flower", rice: "rice", redclover: "clover", alfalfa: "clover",
+  sunflower: "sunflower", canola: "flower", rice: "rice", redclover: "clover", alfalfa: "clover", pasturemix: "clover",
 };
 
 export default function CropIcon({ crop, size = 22 }) {

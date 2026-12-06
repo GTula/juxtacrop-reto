@@ -1,0 +1,942 @@
+{
+ "summary": {
+  "NASA POWER": {
+   "rainCorrelation": 0.8743457015288274,
+   "rainMae": 24.95075035949691,
+   "tempMae": 1.2368174725584342,
+   "agreement": 0.7540983606557377,
+   "opposite": 0.009836065573770493,
+   "stations": 10
+  },
+  "ERA5": {
+   "rainCorrelation": 0.7556981153573974,
+   "rainMae": 37.822170281548516,
+   "tempMae": 0.7253874758025701,
+   "agreement": 0.6377049180327868,
+   "opposite": 0.03442622950819672,
+   "stations": 10
+  }
+ },
+ "stations": [
+  {
+   "code": "UY000086315",
+   "name": "Bella Unión",
+   "lat": -30.267,
+   "lon": -57.583,
+   "rainMonths": 8,
+   "tempMonths": 105,
+   "sources": {
+    "NASA POWER": {
+     "rainfall": null,
+     "temperature": {
+      "months": 105,
+      "bias": -1.046193348562595,
+      "mae": 1.3487151528349157,
+      "correlation": 0.9738454081584342,
+      "stationMean": 20.21943144380069
+     },
+     "monthlyTerciles": null,
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 0,
+      "verano (nov–abr)": 0
+     }
+    },
+    "ERA5": {
+     "rainfall": null,
+     "temperature": {
+      "months": 105,
+      "bias": -0.5206759255756024,
+      "mae": 0.661502497245757,
+      "correlation": 0.9833142441682468,
+      "stationMean": 20.21943144380069
+     },
+     "monthlyTerciles": null,
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 0,
+      "verano (nov–abr)": 0
+     }
+    }
+   }
+  },
+  {
+   "code": "UY000086330",
+   "name": "Artigas",
+   "lat": -30.4,
+   "lon": -56.52,
+   "rainMonths": 88,
+   "tempMonths": 273,
+   "sources": {
+    "NASA POWER": {
+     "rainfall": {
+      "months": 88,
+      "bias": 3.4050000000000007,
+      "mae": 23.160454545454545,
+      "correlation": 0.949978326061012,
+      "stationMean": 127.61704545454545
+     },
+     "temperature": {
+      "months": 273,
+      "bias": -1.0857204229169821,
+      "mae": 1.261054572320733,
+      "correlation": 0.981490882518457,
+      "stationMean": 19.5451343423309
+     },
+     "monthlyTerciles": {
+      "months": 78,
+      "agreement": 0.7948717948717948,
+      "opposite": 0.0,
+      "dryHits": 0.84
+     },
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 1,
+      "verano (nov–abr)": 3
+     }
+    },
+    "ERA5": {
+     "rainfall": {
+      "months": 88,
+      "bias": -12.088636363636361,
+      "mae": 47.11363636363637,
+      "correlation": 0.79558204463204,
+      "stationMean": 127.61704545454545
+     },
+     "temperature": {
+      "months": 273,
+      "bias": -0.2973936980854107,
+      "mae": 0.5410870123809818,
+      "correlation": 0.9868031088608452,
+      "stationMean": 19.5451343423309
+     },
+     "monthlyTerciles": {
+      "months": 78,
+      "agreement": 0.5512820512820513,
+      "opposite": 0.038461538461538464,
+      "dryHits": 0.64
+     },
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 1,
+      "verano (nov–abr)": 3
+     }
+    }
+   }
+  },
+  {
+   "code": "UYM00086350",
+   "name": "Rivera",
+   "lat": -30.975,
+   "lon": -55.476,
+   "rainMonths": 88,
+   "tempMonths": 260,
+   "sources": {
+    "NASA POWER": {
+     "rainfall": {
+      "months": 88,
+      "bias": -11.691022727272726,
+      "mae": 29.607386363636362,
+      "correlation": 0.8581019994607008,
+      "stationMean": 139.54431818181817
+     },
+     "temperature": {
+      "months": 260,
+      "bias": -1.0126453306184418,
+      "mae": 1.1461081627436767,
+      "correlation": 0.9859454135496002,
+      "stationMean": 18.4231837921569
+     },
+     "monthlyTerciles": {
+      "months": 83,
+      "agreement": 0.6746987951807228,
+      "opposite": 0.03614457831325301,
+      "dryHits": 0.7586206896551724
+     },
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 5,
+      "verano (nov–abr)": 1
+     }
+    },
+    "ERA5": {
+     "rainfall": {
+      "months": 88,
+      "bias": -22.961363636363636,
+      "mae": 50.35909090909091,
+      "correlation": 0.6726192055058564,
+      "stationMean": 139.54431818181817
+     },
+     "temperature": {
+      "months": 260,
+      "bias": -0.5378277759076724,
+      "mae": 0.5918574812783121,
+      "correlation": 0.9907774822083772,
+      "stationMean": 18.4231837921569
+     },
+     "monthlyTerciles": {
+      "months": 83,
+      "agreement": 0.5903614457831325,
+      "opposite": 0.07228915662650602,
+      "dryHits": 0.6896551724137931
+     },
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 5,
+      "verano (nov–abr)": 1
+     }
+    }
+   }
+  },
+  {
+   "code": "UY000086360",
+   "name": "Salto",
+   "lat": -31.433,
+   "lon": -57.967,
+   "rainMonths": 93,
+   "tempMonths": 285,
+   "sources": {
+    "NASA POWER": {
+     "rainfall": {
+      "months": 93,
+      "bias": 5.375376344086021,
+      "mae": 19.272365591397847,
+      "correlation": 0.963018979129914,
+      "stationMean": 123.71505376344086
+     },
+     "temperature": {
+      "months": 285,
+      "bias": -0.9787260138357263,
+      "mae": 1.2389972629633657,
+      "correlation": 0.981773502907455,
+      "stationMean": 19.81805934716906
+     },
+     "monthlyTerciles": {
+      "months": 88,
+      "agreement": 0.8181818181818182,
+      "opposite": 0.0,
+      "dryHits": 0.8571428571428571
+     },
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 3,
+      "verano (nov–abr)": 5
+     }
+    },
+    "ERA5": {
+     "rainfall": {
+      "months": 93,
+      "bias": -13.487096774193548,
+      "mae": 39.534408602150535,
+      "correlation": 0.8385412772227372,
+      "stationMean": 123.71505376344086
+     },
+     "temperature": {
+      "months": 285,
+      "bias": -0.7119522570485043,
+      "mae": 0.8951492992151617,
+      "correlation": 0.9857736376714534,
+      "stationMean": 19.81805934716906
+     },
+     "monthlyTerciles": {
+      "months": 88,
+      "agreement": 0.6931818181818182,
+      "opposite": 0.011363636363636364,
+      "dryHits": 0.75
+     },
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 3,
+      "verano (nov–abr)": 5
+     }
+    }
+   }
+  },
+  {
+   "code": "UY000001405",
+   "name": "Tacuarembó",
+   "lat": -31.7,
+   "lon": -55.983,
+   "rainMonths": 0,
+   "tempMonths": 89,
+   "sources": {
+    "NASA POWER": {
+     "rainfall": null,
+     "temperature": {
+      "months": 89,
+      "bias": -0.8082200595566257,
+      "mae": 1.268427346530857,
+      "correlation": 0.9706828838491103,
+      "stationMean": 17.918894216859997
+     },
+     "monthlyTerciles": null,
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 0,
+      "verano (nov–abr)": 0
+     }
+    },
+    "ERA5": {
+     "rainfall": null,
+     "temperature": {
+      "months": 89,
+      "bias": -0.3401147216596344,
+      "mae": 0.5853127152688462,
+      "correlation": 0.9879436413429137,
+      "stationMean": 17.918894216859997
+     },
+     "monthlyTerciles": null,
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 0,
+      "verano (nov–abr)": 0
+     }
+    }
+   }
+  },
+  {
+   "code": "UY000086430",
+   "name": "Paysandú",
+   "lat": -32.333,
+   "lon": -58.033,
+   "rainMonths": 3,
+   "tempMonths": 76,
+   "sources": {
+    "NASA POWER": {
+     "rainfall": null,
+     "temperature": {
+      "months": 76,
+      "bias": -0.7932631665680081,
+      "mae": 1.2763642939693816,
+      "correlation": 0.9735936021183696,
+      "stationMean": 18.64628948235748
+     },
+     "monthlyTerciles": null,
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 0,
+      "verano (nov–abr)": 0
+     }
+    },
+    "ERA5": {
+     "rainfall": null,
+     "temperature": {
+      "months": 76,
+      "bias": -0.6973023454384323,
+      "mae": 0.8241598395630654,
+      "correlation": 0.9896051890851705,
+      "stationMean": 18.64628948235748
+     },
+     "monthlyTerciles": null,
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 0,
+      "verano (nov–abr)": 0
+     }
+    }
+   }
+  },
+  {
+   "code": "UY000001856",
+   "name": "Young",
+   "lat": -32.683,
+   "lon": -57.633,
+   "rainMonths": 0,
+   "tempMonths": 62,
+   "sources": {
+    "NASA POWER": {
+     "rainfall": null,
+     "temperature": {
+      "months": 62,
+      "bias": -1.4499416660741071,
+      "mae": 1.4505347982281134,
+      "correlation": 0.9856886760813461,
+      "stationMean": 17.809135214461204
+     },
+     "monthlyTerciles": null,
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 0,
+      "verano (nov–abr)": 0
+     }
+    },
+    "ERA5": {
+     "rainfall": null,
+     "temperature": {
+      "months": 62,
+      "bias": -1.1293429593697812,
+      "mae": 1.1293429593697812,
+      "correlation": 0.9883395684941687,
+      "stationMean": 17.809135214461204
+     },
+     "monthlyTerciles": null,
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 0,
+      "verano (nov–abr)": 0
+     }
+    }
+   }
+  },
+  {
+   "code": "UY000001915",
+   "name": "Paso de los Toros",
+   "lat": -32.8,
+   "lon": -56.517,
+   "rainMonths": 30,
+   "tempMonths": 206,
+   "sources": {
+    "NASA POWER": {
+     "rainfall": {
+      "months": 30,
+      "bias": 4.848666666666668,
+      "mae": 20.20733333333333,
+      "correlation": 0.9474160021797764,
+      "stationMean": 105.82
+     },
+     "temperature": {
+      "months": 206,
+      "bias": -0.8608638100804423,
+      "mae": 1.0008958279849616,
+      "correlation": 0.9868068669471015,
+      "stationMean": 18.01965021784743
+     },
+     "monthlyTerciles": null,
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 1,
+      "verano (nov–abr)": 0
+     }
+    },
+    "ERA5": {
+     "rainfall": {
+      "months": 30,
+      "bias": -3.253333333333332,
+      "mae": 33.5,
+      "correlation": 0.8054877069086767,
+      "stationMean": 105.82
+     },
+     "temperature": {
+      "months": 206,
+      "bias": -0.04051354546732355,
+      "mae": 0.449226819748435,
+      "correlation": 0.9939204272385663,
+      "stationMean": 18.01965021784743
+     },
+     "monthlyTerciles": null,
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 1,
+      "verano (nov–abr)": 0
+     }
+    }
+   }
+  },
+  {
+   "code": "UY000001709",
+   "name": "Melo",
+   "lat": -32.35,
+   "lon": -54.183,
+   "rainMonths": 84,
+   "tempMonths": 252,
+   "sources": {
+    "NASA POWER": {
+     "rainfall": {
+      "months": 84,
+      "bias": -2.0920238095238095,
+      "mae": 20.515833333333333,
+      "correlation": 0.8966454128100334,
+      "stationMean": 106.57380952380953
+     },
+     "temperature": {
+      "months": 252,
+      "bias": -1.8231026277644213,
+      "mae": 1.843467999719655,
+      "correlation": 0.9621578298755424,
+      "stationMean": 18.154094691256486
+     },
+     "monthlyTerciles": {
+      "months": 75,
+      "agreement": 0.76,
+      "opposite": 0.0,
+      "dryHits": 0.7916666666666666
+     },
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 3,
+      "verano (nov–abr)": 2
+     }
+    },
+    "ERA5": {
+     "rainfall": {
+      "months": 84,
+      "bias": -8.361904761904762,
+      "mae": 38.61190476190476,
+      "correlation": 0.6888556108146924,
+      "stationMean": 106.57380952380953
+     },
+     "temperature": {
+      "months": 252,
+      "bias": -0.9158184729085598,
+      "mae": 1.1584552588057144,
+      "correlation": 0.964013265600744,
+      "stationMean": 18.154094691256486
+     },
+     "monthlyTerciles": {
+      "months": 75,
+      "agreement": 0.5466666666666666,
+      "opposite": 0.05333333333333334,
+      "dryHits": 0.5833333333333334
+     },
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 3,
+      "verano (nov–abr)": 2
+     }
+    }
+   }
+  },
+  {
+   "code": "UY000086490",
+   "name": "Mercedes",
+   "lat": -33.25,
+   "lon": -58.067,
+   "rainMonths": 86,
+   "tempMonths": 234,
+   "sources": {
+    "NASA POWER": {
+     "rainfall": {
+      "months": 86,
+      "bias": 13.348023255813953,
+      "mae": 22.055232558139533,
+      "correlation": 0.8466996785813881,
+      "stationMean": 94.14883720930233
+     },
+     "temperature": {
+      "months": 234,
+      "bias": -0.1863207858450673,
+      "mae": 0.9228507035982341,
+      "correlation": 0.9769919874952865,
+      "stationMean": 17.934995999520282
+     },
+     "monthlyTerciles": {
+      "months": 72,
+      "agreement": 0.7916666666666666,
+      "opposite": 0.013888888888888888,
+      "dryHits": 0.7916666666666666
+     },
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 4,
+      "verano (nov–abr)": 3
+     }
+    },
+    "ERA5": {
+     "rainfall": {
+      "months": 86,
+      "bias": 3.669767441860465,
+      "mae": 32.36976744186047,
+      "correlation": 0.7715758607112051,
+      "stationMean": 94.14883720930233
+     },
+     "temperature": {
+      "months": 234,
+      "bias": -0.12760309178532647,
+      "mae": 0.6643697053511377,
+      "correlation": 0.985025758339349,
+      "stationMean": 17.934995999520282
+     },
+     "monthlyTerciles": {
+      "months": 72,
+      "agreement": 0.6527777777777778,
+      "opposite": 0.041666666666666664,
+      "dryHits": 0.75
+     },
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 4,
+      "verano (nov–abr)": 3
+     }
+    }
+   }
+  },
+  {
+   "code": "UY000002206",
+   "name": "Durazno",
+   "lat": -33.35,
+   "lon": -56.5,
+   "rainMonths": 40,
+   "tempMonths": 259,
+   "sources": {
+    "NASA POWER": {
+     "rainfall": {
+      "months": 40,
+      "bias": 5.440250000000001,
+      "mae": 22.47975,
+      "correlation": 0.9138788912302582,
+      "stationMean": 107.5975
+     },
+     "temperature": {
+      "months": 259,
+      "bias": -1.554622032761235,
+      "mae": 1.7019011672452002,
+      "correlation": 0.977771021351252,
+      "stationMean": 18.18747917561838
+     },
+     "monthlyTerciles": null,
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 2,
+      "verano (nov–abr)": 2
+     }
+    },
+    "ERA5": {
+     "rainfall": {
+      "months": 40,
+      "bias": -3.835000000000001,
+      "mae": 36.17,
+      "correlation": 0.800033482523489,
+      "stationMean": 107.5975
+     },
+     "temperature": {
+      "months": 259,
+      "bias": -1.0138085356701279,
+      "mae": 1.0530292771489338,
+      "correlation": 0.9906777088620587,
+      "stationMean": 18.18747917561838
+     },
+     "monthlyTerciles": null,
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 2,
+      "verano (nov–abr)": 2
+     }
+    }
+   }
+  },
+  {
+   "code": "UYM00086500",
+   "name": "Treinta y Tres",
+   "lat": -33.217,
+   "lon": -54.383,
+   "rainMonths": 10,
+   "tempMonths": 85,
+   "sources": {
+    "NASA POWER": {
+     "rainfall": null,
+     "temperature": {
+      "months": 85,
+      "bias": -1.8003889493011394,
+      "mae": 1.8777826422621948,
+      "correlation": 0.9765459003302135,
+      "stationMean": 17.56733012577173
+     },
+     "monthlyTerciles": null,
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 0,
+      "verano (nov–abr)": 0
+     }
+    },
+    "ERA5": {
+     "rainfall": null,
+     "temperature": {
+      "months": 85,
+      "bias": -0.5439240723603741,
+      "mae": 0.6951724684930207,
+      "correlation": 0.9912833759651214,
+      "stationMean": 17.56733012577173
+     },
+     "monthlyTerciles": null,
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 0,
+      "verano (nov–abr)": 0
+     }
+    }
+   }
+  },
+  {
+   "code": "UYM00086560",
+   "name": "Colonia (Laguna de los Patos)",
+   "lat": -34.456,
+   "lon": -57.771,
+   "rainMonths": 60,
+   "tempMonths": 251,
+   "sources": {
+    "NASA POWER": {
+     "rainfall": {
+      "months": 60,
+      "bias": 6.12,
+      "mae": 18.845333333333333,
+      "correlation": 0.9036108293512131,
+      "stationMean": 89.45
+     },
+     "temperature": {
+      "months": 251,
+      "bias": -0.9272343744713221,
+      "mae": 1.0492740129405924,
+      "correlation": 0.988679535944023,
+      "stationMean": 18.560341944192437
+     },
+     "monthlyTerciles": {
+      "months": 19,
+      "agreement": 0.8947368421052632,
+      "opposite": 0.0,
+      "dryHits": 0.8333333333333334
+     },
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 4,
+      "verano (nov–abr)": 1
+     }
+    },
+    "ERA5": {
+     "rainfall": {
+      "months": 60,
+      "bias": -1.9583333333333346,
+      "mae": 29.478333333333335,
+      "correlation": 0.7764543481260356,
+      "stationMean": 89.45
+     },
+     "temperature": {
+      "months": 251,
+      "bias": -0.7635638433957725,
+      "mae": 0.8654444063180863,
+      "correlation": 0.9910304587189327,
+      "stationMean": 18.560341944192437
+     },
+     "monthlyTerciles": {
+      "months": 19,
+      "agreement": 0.6842105263157895,
+      "opposite": 0.0,
+      "dryHits": 0.6666666666666666
+     },
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 4,
+      "verano (nov–abr)": 1
+     }
+    }
+   }
+  },
+  {
+   "code": "UY000086565",
+   "name": "Rocha",
+   "lat": -34.483,
+   "lon": -54.3,
+   "rainMonths": 105,
+   "tempMonths": 277,
+   "sources": {
+    "NASA POWER": {
+     "rainfall": {
+      "months": 105,
+      "bias": 14.067904761904762,
+      "mae": 36.5307619047619,
+      "correlation": 0.8045160455893721,
+      "stationMean": 103.99428571428571
+     },
+     "temperature": {
+      "months": 277,
+      "bias": -0.4408605040300506,
+      "mae": 0.7410676564388069,
+      "correlation": 0.9859755274357728,
+      "stationMean": 16.53284606359684
+     },
+     "monthlyTerciles": {
+      "months": 105,
+      "agreement": 0.7047619047619048,
+      "opposite": 0.009523809523809525,
+      "dryHits": 0.7941176470588235
+     },
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 6,
+      "verano (nov–abr)": 5
+     }
+    },
+    "ERA5": {
+     "rainfall": {
+      "months": 105,
+      "bias": -13.912380952380952,
+      "mae": 37.38666666666667,
+      "correlation": 0.7463346603121623,
+      "stationMean": 103.99428571428571
+     },
+     "temperature": {
+      "months": 277,
+      "bias": 0.18179402797626815,
+      "mae": 0.5358109122032133,
+      "correlation": 0.9875370169343972,
+      "stationMean": 16.53284606359684
+     },
+     "monthlyTerciles": {
+      "months": 105,
+      "agreement": 0.6666666666666666,
+      "opposite": 0.02857142857142857,
+      "dryHits": 0.8235294117647058
+     },
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 6,
+      "verano (nov–abr)": 5
+     }
+    }
+   }
+  },
+  {
+   "code": "UYM00086580",
+   "name": "Montevideo (Carrasco)",
+   "lat": -34.838,
+   "lon": -56.031,
+   "rainMonths": 95,
+   "tempMonths": 293,
+   "sources": {
+    "NASA POWER": {
+     "rainfall": {
+      "months": 95,
+      "bias": 2.0955789473684208,
+      "mae": 36.833052631578944,
+      "correlation": 0.6595908508946063,
+      "stationMean": 92.52105263157895
+     },
+     "temperature": {
+      "months": 293,
+      "bias": 0.20857947319814318,
+      "mae": 0.42482048859582494,
+      "correlation": 0.9952428396502859,
+      "stationMean": 16.673161141136326
+     },
+     "monthlyTerciles": {
+      "months": 90,
+      "agreement": 0.7222222222222222,
+      "opposite": 0.011111111111111112,
+      "dryHits": 0.8
+     },
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 5,
+      "verano (nov–abr)": 3
+     }
+    },
+    "ERA5": {
+     "rainfall": {
+      "months": 95,
+      "bias": -9.443157894736842,
+      "mae": 33.6978947368421,
+      "correlation": 0.6614969568170795,
+      "stationMean": 92.52105263157895
+     },
+     "temperature": {
+      "months": 293,
+      "bias": 0.18870209893014905,
+      "mae": 0.23089148464810472,
+      "correlation": 0.9986386548341488,
+      "stationMean": 16.673161141136326
+     },
+     "monthlyTerciles": {
+      "months": 90,
+      "agreement": 0.7222222222222222,
+      "opposite": 0.011111111111111112,
+      "dryHits": 0.7666666666666667
+     },
+     "terciles": {
+      "invierno (jun–nov)": null,
+      "verano (nov–abr)": null
+     },
+     "completeSeasons": {
+      "invierno (jun–nov)": 5,
+      "verano (nov–abr)": 3
+     }
+    }
+   }
+  }
+ ]
+}
