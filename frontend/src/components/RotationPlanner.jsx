@@ -171,6 +171,88 @@ export function SeasonPanel({ plot, season, check, catalog, year = "normal", onA
   );
 }
 
+const ENGINE_SOURCE = "Motor de aptitud: EcoCrop (FAO), NASA POWER, SoilGrids y reglas de rotación";
+const PLAN_LABELS = ["Recomendada", "Opción 2", "Opción 3"];
+const seasonName = (id) => seasonFromIndex(seasonIndex(id)).name;
+
+/** Explicación del plan de la parcela (RF-16): motivo, evidencia, beneficios, riesgos y vacíos. */
+export function explainPlan(plot, alts = [], check, catalog = []) {
+  const index = alts.findIndex((a) => a.id === plot.planSource);
+  if (index >= 0) {
+    const a = alts[index];
+    return { title: PLAN_LABELS[index], score: a.score, scenarios: a.scenarios, reason: a.reason,
+      evidence: a.evidence, benefits: a.benefits, risks: a.risks, gaps: a.gaps };
+  }
+  if (!check || check.error) return null;
+  const chosen = check.seasons.filter((s) => s.chosen);
+  const evidence = chosen.map(({ season, chosen: c }) => ({
+    statement: `${seasonName(season)}: ${shortName(catalog, c.crop)}`,
+    value: c.fits && c.score > 0 ? `${c.score}/100` : "No conviene",
+    source: ENGINE_SOURCE,
+  }));
+  const gaps = [...new Set(chosen.flatMap((s) => s.chosen.gaps ?? []))];
+  if (check.empty?.length) gaps.unshift(`Sin cultivo elegido en ${check.empty.map(seasonName).join(", ")}.`);
+  const reason = check.score != null
+    ? `Plan armado por vos: puntaje medio ${check.score} en ${chosen.length} temporadas.`
+    : "Plan armado por vos: elegí cultivos para calcular el puntaje.";
+  return { title: "Mi plan", score: check.score, scenarios: check.scenarios, reason, evidence,
+    benefits: check.benefits ?? [], risks: check.risks ?? [], gaps };
+}
+
+function Block({ title, items, tone, children }) {
+  if (!children && !items?.length) return null;
+  return (
+    <section className="explain-block">
+      <h3>{title}</h3>
+      {children ?? <ul className="why-list">{items.map((t) => <li key={t} className={tone}>{t}</li>)}</ul>}
+    </section>
+  );
+}
+
+/** Panel lateral «Por qué esta rotación». */
+export function PlanPanel({ plot, alts, check, catalog, year = "normal", onClose }) {
+  const info = explainPlan(plot, alts, check, catalog);
+  return (
+    <aside className="side-sheet" aria-label={`Por qué esta rotación, ${plot.name}`}>
+      <header className="sheet-head">
+        <div><h2>Por qué esta rotación</h2><p>{plot.name}{info ? ` · ${info.title}` : ""}</p></div>
+        <button type="button" className="sheet-close" onClick={onClose} aria-label="Cerrar">×</button>
+      </header>
+      <div className="sheet-body">
+        {!info && <p className="muted xs">Calculando…</p>}
+        {info && (
+          <>
+            {info.scenarios && (
+              <div className="years" aria-label="Puntaje del plan según cómo venga el año">
+                <span className="years-title">Puntaje según cómo venga el año</span>
+                {YEARS.map(([id, label]) => (
+                  <div key={id} className={`year ${year === id ? "on" : ""}`}>
+                    <small>{label}</small><strong>{info.scenarios[id]}</strong>
+                  </div>
+                ))}
+              </div>
+            )}
+            <Block title="Motivo"><p className="explain-reason">{info.reason}</p></Block>
+            <Block title="Evidencia">
+              {info.evidence.length ? (
+                <>
+                  <ul className="evidence">
+                    {info.evidence.map((e, i) => <li key={i}><span>{e.statement}</span><strong>{e.value}</strong></li>)}
+                  </ul>
+                  <p className="evidence-source">Fuente: {[...new Set(info.evidence.map((e) => e.source))].join(" · ")}</p>
+                </>
+              ) : <p className="muted xs">Todavía no hay temporadas con cultivo.</p>}
+            </Block>
+            <Block title="Beneficios" items={info.benefits} tone="good" />
+            <Block title="Riesgos" items={info.risks} tone="warn" />
+            <Block title="Vacíos de información" items={info.gaps} tone="info" />
+          </>
+        )}
+      </div>
+    </aside>
+  );
+}
+
 /** Lista de cultivos para la temporada elegida, ordenada por puntaje: se tocan o se arrastran. */
 export function CropDock({ plot, season, check, catalog, excluded = [], year = "normal", onAssign }) {
   const detail = check?.seasons?.find((s) => s.season === season.id);
@@ -207,11 +289,11 @@ export function CropDock({ plot, season, check, catalog, excluded = [], year = "
 /** Barra inferior: parcela, opción de rotación, las 6 temporadas y Simular. */
 export function PlanBar({
   plot, plots, seasons, season, check, checks, suggestions, catalog, playing, waiting, year = "normal", onYear,
-  onPlay, onSeason, onSelectPlot, onApply, onApplyAll, onVary, onAssign, onHistory, onPrefs,
+  onPlay, onSeason, onSelectPlot, onApply, onApplyAll, onVary, onAssign, onHistory, onPrefs, onExplain, explaining = false,
 }) {
   const [over, setOver] = useState("");
   const alts = suggestions?.byPlot?.[plot.id] ?? [];
-  const LABELS = ["Recomendada", "Opción 2", "Opción 3"];
+  const LABELS = PLAN_LABELS;
   return (
     <div className="plan-bar" id="rotBar">
       <label className="bar-field">
@@ -220,15 +302,21 @@ export function PlanBar({
           {plots.map((p) => <option key={p.id} value={p.id}>{p.name}{scoreIn(checks?.[p.id], year) != null ? ` · ${scoreIn(checks[p.id], year)}` : ""}</option>)}
         </select>
       </label>
-      <label className="bar-field" id="rbPlans">
+      <div className="bar-field" id="rbPlans">
         <span>Rotación</span>
-        <select value={plot.planSource ?? ""} onChange={(e) => { const alt = alts.find((a) => a.id === e.target.value); if (alt) onApply(plot.id, alt); }}
+        <div className="bar-inline">
+        <select aria-label="Rotación" value={plot.planSource ?? ""} onChange={(e) => { const alt = alts.find((a) => a.id === e.target.value); if (alt) onApply(plot.id, alt); }}
           disabled={!alts.length}>
           {!alts.length && <option value="">{waiting ? "Faltan tus preferencias" : suggestions?.error ? "Sin recomendaciones" : "Calculando…"}</option>}
           {alts.map((a, i) => <option key={a.id} value={a.id}>{LABELS[i]} · {scoreIn(a, year)}</option>)}
           {alts.length > 0 && <option value="custom" disabled>Mi plan{plot.planSource === "custom" && scoreIn(check, year) != null ? ` · ${scoreIn(check, year)}` : ""}</option>}
         </select>
-      </label>
+        <button type="button" className={`bar-why ${explaining ? "on" : ""}`} id="rbWhy" onClick={onExplain} disabled={!plot.planSource}
+          aria-label="Por qué esta rotación" title="Por qué esta rotación: motivo, evidencia, beneficios, riesgos y vacíos">
+          <svg viewBox="0 0.5 16 16" width="14" height="14" aria-hidden="true"><path d="M5.75 5.9a2.3 2.3 0 0 1 4.5.6c0 1.5-2.25 1.9-2.25 3.3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /><circle cx="8" cy="12.6" r="1.05" fill="currentColor" /></svg>
+        </button>
+        </div>
+      </div>
       <label className="bar-field" id="rbYear" title="Cómo cambian los puntajes si el año viene seco, normal o húmedo (tercios de la lluvia 2001–2025)">
         <span>Año</span>
         <select value={year} onChange={(e) => onYear(e.target.value)} className="year-select">

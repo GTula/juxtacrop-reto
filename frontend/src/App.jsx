@@ -6,7 +6,7 @@ import "./styles/demo.css";
 import "./styles/tour.css";
 import "./app.css";
 import logoMark from "./assets/logo-mark.svg";
-import { CROP_DRAG_TYPE, CropDock, PlanBar, SeasonPanel, planningSeasons, usePlanning } from "./components/RotationPlanner.jsx";
+import { CROP_DRAG_TYPE, CropDock, PlanBar, PlanPanel, SeasonPanel, planningSeasons, usePlanning } from "./components/RotationPlanner.jsx";
 import Tour from "./components/Tour.jsx";
 import Preferences, { DEFAULT_PREFS } from "./components/Preferences.jsx";
 import { SAMPLE_PLACE, sampleFarm } from "./utils/sampleFarm.js";
@@ -318,6 +318,7 @@ export default function App() {
       enter: () => setSheet(null) },
     { title: "Elegí la parcela y la rotación", text: "Abajo elegís la parcela y una de las rotaciones recomendadas, con su puntaje de 0 a 100.", target: ".plan-bar", enter: () => setSheet(null) },
     { title: "¿Y si el año viene seco?", text: "En «Año» ves cómo cambian los puntajes en un año seco, normal o húmedo: cada uno es un año típico de un tercio de los años 2001–2025. Sirve para elegir una rotación que aguante una seca.", target: "#rbYear" },
+    { title: "¿Por qué esta rotación?", text: "Este botón explica la rotación elegida: el motivo, la evidencia con su fuente, los beneficios, los riesgos y lo que todavía no sabemos.", target: "#rbWhy" },
     { title: "Mirá cada temporada", text: "Tocá una temporada de abajo: a la derecha ves por qué conviene ese cultivo, con el clima, el suelo y la rotación.", target: "#rbCircles" },
     { title: "Armá tu propio plan", text: "A la izquierda están los cultivos que mejor encajan en esa temporada. Arrastralos a una parcela del mapa o a una temporada de abajo, o tocalos para elegirlos.", target: ".crop-dock" },
     { title: "Simulá los 3 años", text: "Con el botón de play el mapa muestra cómo cambia cada parcela temporada a temporada.", target: "#simBtn" },
@@ -433,6 +434,11 @@ export default function App() {
           onAssign={(id) => assignCrop(historyPlot.id, { id })} />
       )}
 
+      {sheet === "plan" && historyPlot && (
+        <PlanPanel plot={historyPlot} alts={suggestions?.byPlot?.[historyPlot.id]} check={checks[historyPlot.id]}
+          catalog={catalog} year={year} onClose={() => setSheet(null)} />
+      )}
+
       {sheet === "season" && historyPlot && (
         <SeasonPanel plot={historyPlot} season={currentSeason} check={checks[historyPlot.id]} catalog={catalog} year={year}
           onAssign={(id) => assignCrop(historyPlot.id, { id })} onClose={() => setSheet(null)} />
@@ -450,6 +456,7 @@ export default function App() {
           onApply={applyAlternative} onApplyAll={applyAll} onVary={varyAll}
           onAssign={(id, seasonId) => { setSeason(seasonId); assignCrop(historyPlot.id, { id }, seasonId); }}
           onHistory={() => setHistoryOpen(true)} onPrefs={() => setPrefsOpen(true)}
+          onExplain={() => setSheet(sheet === "plan" ? null : "plan")} explaining={sheet === "plan"}
         />
       )}
       {prefsOpen && catalog.length > 0 && (

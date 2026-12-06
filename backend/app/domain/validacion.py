@@ -101,3 +101,29 @@ def tercile_agreement(station: dict[int, float], source: dict[int, float]) -> di
         "opposite": sum({a[y], b[y]} == {"dry", "wet"} for y in years) / len(years),
         "correlation": pearson([station[y] for y in years], [source[y] for y in years]),
     }
+
+
+def monthly_tercile_agreement(station: dict[tuple[int, int], float], source: dict[tuple[int, int], float],
+                              min_years: int = 6) -> dict | None:
+    """Coincidencia de tercios mes a mes: cada mes calendario (enero, febrero…) se clasifica en
+    seco, normal o húmedo contra sus propios años, por separado en la estación y en la fuente.
+
+    Sirve cuando la estación no tiene temporadas completas: alcanza con meses completos sueltos.
+    Solo cuenta los meses calendario con al menos `min_years` años en común.
+    """
+    same = opposite = dry = dry_hits = total = 0
+    for month in range(1, 13):
+        years = sorted(y for (y, m) in set(station) & set(source) if m == month)
+        if len(years) < min_years:
+            continue
+        a = terciles({y: station[(y, month)] for y in years})
+        b = terciles({y: source[(y, month)] for y in years})
+        total += len(years)
+        same += sum(a[y] == b[y] for y in years)
+        opposite += sum({a[y], b[y]} == {"dry", "wet"} for y in years)
+        dry += sum(a[y] == "dry" for y in years)
+        dry_hits += sum(a[y] == b[y] == "dry" for y in years)
+    if not total:
+        return None
+    return {"months": total, "agreement": same / total, "opposite": opposite / total,
+            "dryHits": dry_hits / dry if dry else None}

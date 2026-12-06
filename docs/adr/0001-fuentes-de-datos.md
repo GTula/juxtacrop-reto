@@ -21,6 +21,8 @@
 
 ## 2. Comparación con estaciones (5.1)
 
+> **Actualización (9.2):** la comparación se amplió a 15 estaciones de INUMET y se puede volver a correr con `backend/scripts/validar_estaciones.py`. Resultados y conclusión en [docs/validacion/estaciones.md](../validacion/estaciones.md): se confirman NASA POWER para la lluvia y ERA5 para la temperatura.
+
 Estaciones de INUMET publicadas en GHCN-Daily (NOAA), 2001–2024, en tres zonas agrícolas. Se
 compararon totales de lluvia y promedios de temperatura **mensuales**, solo en meses con al menos
 90 % de días con dato.

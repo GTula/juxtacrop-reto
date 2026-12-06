@@ -26,7 +26,9 @@ from statistics import mean
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.domain.validacion import compare, monthly_from_daily, season_totals, tercile_agreement  # noqa: E402
+from app.domain.validacion import (  # noqa: E402
+    compare, monthly_from_daily, monthly_tercile_agreement, season_totals, tercile_agreement,
+)
 
 YEARS = (2001, 2025)
 GHCN_URL = "https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/{}.csv"
@@ -125,8 +127,10 @@ def evaluate(code: str) -> dict:
         out["sources"][name] = {
             "rainfall": compare(st["rainfall"], src["rainfall"]),
             "temperature": compare(st["temperature"], src["temperature"]),
+            "monthlyTerciles": monthly_tercile_agreement(st["rainfall"], src["rainfall"]),
             "terciles": {s: tercile_agreement(season_totals(st["rainfall"], months), season_totals(src["rainfall"], months))
                          for s, months in SEASONS.items()},
+            "completeSeasons": {s: len(season_totals(st["rainfall"], months)) for s, months in SEASONS.items()},
         }
     return out
 
@@ -151,35 +155,49 @@ def report(results: list[dict]) -> str:
                     lines.append(f"| {r['name']} | {c['months']} | {src} | {c['bias']:+.1f} {unit} | {c['mae']:.1f} {unit} | "
                                  f"{c['correlation']:.2f} |")
         lines.append("")
-    lines += ["## Escenarios: ¿coincide el tercio de cada año?", "",
-              "Para cada temporada se suma la lluvia de cada año, se ordenan los años y se dividen en tercios (seco, normal, "
-              "húmedo) por separado en la estación y en la fuente. **Coincidencia**: años en el mismo tercio (al azar sería "
-              "33 %). **Secos acertados**: de los años secos de la estación, cuántos marca secos la fuente. **Opuestos**: años "
-              "que una marca secos y la otra húmedos (el error grave).", "",
-              "| Estación | Temporada | Fuente | Años | Coincidencia | Secos acertados | Opuestos | Correlación |",
-              "|---|---|---|---|---|---|---|---|"]
+    lines += ["## Escenarios: ¿la fuente reconoce los meses secos y húmedos?", "",
+              "Cada mes calendario (todos los eneros, todos los febreros…) se clasifica en seco, normal o húmedo según su "
+              "tercio entre los años con dato, por separado en la estación y en la fuente; solo cuentan los meses "
+              "calendario con al menos 6 años en común. **Coincidencia**: meses en el mismo tercio (al azar sería 33 %). "
+              "**Secos acertados**: de los meses secos de la estación, cuántos marca secos la fuente. **Opuestos**: meses "
+              "que una marca secos y la otra húmedos (el error grave; al azar sería 22 %).", "",
+              "| Estación | Fuente | Meses | Coincidencia | Secos acertados | Opuestos |", "|---|---|---|---|---|---|"]
     for r in results:
         for src, data in r["sources"].items():
-            for season, t in data["terciles"].items():
-                if t:
-                    lines.append(f"| {r['name']} | {season} | {src} | {t['years']} | {100 * t['agreement']:.0f} % | "
-                                 f"{100 * t['dryHits']:.0f} % | {100 * t['opposite']:.0f} % | {t['correlation']:.2f} |")
+            t = data["monthlyTerciles"]
+            if t:
+                lines.append(f"| {r['name']} | {src} | {t['months']} | {100 * t['agreement']:.0f} % | "
+                             f"{100 * (t['dryHits'] or 0):.0f} % | {100 * t['opposite']:.0f} % |")
+    lines.append("")
+    lines += ["### Temporadas completas (6 meses)", "",
+              "Lo ideal sería comparar la temporada entera (la lluvia del ciclo del cultivo, como en los escenarios). "
+              "Pero las series de GHCN tienen muchos días sin dato (en muchos meses solo se informan los días con lluvia), "
+              "y ninguna estación tiene 9 o más temporadas completas: "
+              + "; ".join(f"{r['name']} {max(r['sources']['NASA POWER']['completeSeasons'].values())}" for r in results)
+              + ". Para eso hacen falta las series completas de INUMET o del banco agroclimático de INIA (GRAS).", ""]
+    seasonal = [f"| {r['name']} | {season} | {src} | {t['years']} | {100 * t['agreement']:.0f} % | "
+                f"{100 * t['dryHits']:.0f} % | {100 * t['opposite']:.0f} % | {t['correlation']:.2f} |"
+                for r in results for src, data in r["sources"].items() for season, t in data["terciles"].items() if t]
+    if seasonal:
+        lines += ["### Temporadas", "", "| Estación | Temporada | Fuente | Años | Coincidencia | Secos acertados | "
+                  "Opuestos | Correlación |", "|---|---|---|---|---|---|---|---|"] + seasonal
     lines.append("")
 
     # Resumen por fuente
     lines += ["## Resumen", "", "| Fuente | Lluvia: correlación media | Lluvia: error medio | Temp.: error medio | "
-              "Tercios: coincidencia media | Tercios: opuestos |", "|---|---|---|---|---|---|"]
+              "Tercios mensuales: coincidencia | Tercios mensuales: opuestos |", "|---|---|---|---|---|---|"]
     summary = {}
     for src in ("NASA POWER", "ERA5"):
         rain = [r["sources"][src]["rainfall"] for r in results if r["sources"][src]["rainfall"]]
         temp = [r["sources"][src]["temperature"] for r in results if r["sources"][src]["temperature"]]
-        terc = [t for r in results for t in r["sources"][src]["terciles"].values() if t]
+        terc = [r["sources"][src]["monthlyTerciles"] for r in results if r["sources"][src]["monthlyTerciles"]]
         summary[src] = {
             "rainCorrelation": mean(c["correlation"] for c in rain) if rain else None,
             "rainMae": mean(c["mae"] for c in rain) if rain else None,
             "tempMae": mean(c["mae"] for c in temp) if temp else None,
-            "agreement": mean(t["agreement"] for t in terc) if terc else None,
-            "opposite": mean(t["opposite"] for t in terc) if terc else None,
+            # Ponderado por cantidad de meses de cada estación
+            "agreement": sum(t["agreement"] * t["months"] for t in terc) / sum(t["months"] for t in terc) if terc else None,
+            "opposite": sum(t["opposite"] * t["months"] for t in terc) / sum(t["months"] for t in terc) if terc else None,
             "stations": len(rain),
         }
         s = summary[src]
@@ -189,6 +207,27 @@ def report(results: list[dict]) -> str:
                      f"{fmt(s['tempMae'], '{:.2f} °C')} | {fmt(s['agreement'] and 100 * s['agreement'], '{:.0f} %')} | "
                      f"{fmt(s['opposite'] if s['opposite'] is None else 100 * s['opposite'], '{:.0f} %')} |")
     lines.append("")
+    p, e = summary["NASA POWER"], summary["ERA5"]
+    lines += [
+        "## Conclusión", "",
+        f"- **Lluvia: se confirma NASA POWER.** Sigue mejor el mes a mes (correlación media {p['rainCorrelation']:.2f} contra "
+        f"{e['rainCorrelation']:.2f} de ERA5, error medio {p['rainMae']:.0f} mm contra {e['rainMae']:.0f} mm) en {p['stations']} "
+        "estaciones de todo el país.",
+        f"- **Escenarios: NASA POWER reconoce bien los meses secos y húmedos.** Pone el mes en el mismo tercio que la "
+        f"estación el {100 * p['agreement']:.0f} % de las veces (al azar sería 33 %) y casi nunca confunde un mes seco con "
+        f"uno húmedo ({100 * p['opposite']:.0f} %; al azar sería 22 %). ERA5: {100 * e['agreement']:.0f} % y "
+        f"{100 * e['opposite']:.0f} %.",
+        f"- **Temperatura: se confirma ERA5.** Error medio {e['tempMae']:.1f} °C contra {p['tempMae']:.1f} °C de NASA POWER, "
+        "que da sistemáticamente cerca de 1 °C menos.",
+        "",
+        "**Límites.** Una estación mide un punto y las fuentes promedian una celda de 25–50 km, así que parte de la "
+        "diferencia es esperable. Solo se usan los meses completos de cada estación, que pueden no ser una muestra pareja "
+        "de todos los años. Las temporadas enteras (lo que usan los escenarios) no se pudieron validar por los huecos de "
+        "GHCN: como la lluvia de una temporada es la suma de sus meses, se espera que la coincidencia por temporada sea "
+        "igual o mejor que la mensual, pero no está medido. Montevideo y Rocha (costa, lejos de las zonas agrícolas) son "
+        "las estaciones con peor ajuste.",
+        "",
+    ]
     return "\n".join(lines), summary
 
 
