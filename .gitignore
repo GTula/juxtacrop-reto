@@ -5,7 +5,9 @@ __pycache__/
 *.pyc
 .venv/
 .claude/
-.graphify-out/
 # Pruebas del frontend
 frontend/test-results/
 frontend/playwright-report/
+# Python
+.pytest_cache/
+.coverage

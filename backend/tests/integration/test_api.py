@@ -42,17 +42,6 @@ HISTORY = [
     {"plotId": "p2", "status": "unknown", "entries": []},
 ]
 
-COMPARISON = {
-    **FIELD_REQUEST,
-    "history": HISTORY,
-    "scenario": "dry",
-    "plans": [
-        {"id": "a", "name": "Actual", "assignments": [{"plotId": "p1", "season": "2027-summer", "crop": "soybean"}]},
-        {"id": "b", "name": "Nuevo", "assignments": [{"plotId": "p1", "season": "2027-summer", "crop": "corn"}]},
-    ],
-}
-
-
 def post(path, body):
     return client.post(f"/api/v1/{path}", json=body)
 
@@ -187,33 +176,6 @@ def test_conditions_rejects_invalid_input(change, code):
     request = copy.deepcopy(FIELD_REQUEST)
     change(request)
     assert_invalid(post("conditions", request), code)
-
-
-def test_plan_comparison():
-    response = post("plan-comparisons", COMPARISON)
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["scenario"] == "dry"
-    assert [e["planId"] for e in body["evaluations"]] == ["a", "b"]
-    without_plan = next(p for p in body["evaluations"][0]["plots"] if p["plotId"] == "p2")
-    assert without_plan["score"] is None and without_plan["reason"]
-
-
-@pytest.mark.parametrize(
-    "change, code",
-    [
-        (lambda r: r["plans"][0]["assignments"][0].update(plotId="x"), "unknown_plot"),
-        (lambda r: r["plans"][0]["assignments"][0].update(crop="x"), "unknown_crop"),
-        (lambda r: r["plans"].pop(), "invalid_request"),
-        (lambda r: r["plans"][1].update(id="a"), "duplicate_plan_id"),
-        (lambda r: r["history"].pop(), "invalid_history"),
-        (lambda r: r["history"][1].update(status="known"), "invalid_history"),
-    ],
-)
-def test_plan_comparison_rejects_invalid_input(change, code):
-    request = copy.deepcopy(COMPARISON)
-    change(request)
-    assert_invalid(post("plan-comparisons", request), code)
 
 
 def test_dependency_failure_returns_503(monkeypatch):

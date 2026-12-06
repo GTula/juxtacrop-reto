@@ -2,7 +2,7 @@
   "sources": {
     "ecocrop": "FAO ECOCROP (copia en github.com/OpenCLIM/ecocrop, EcoCrop_DB.csv): temperatura, lluvia anual, ciclo y familia.",
     "mixtures": "Pradera mezcla (festuca, trébol blanco y lotus, la más usada en Uruguay según un ingeniero agrónomo consultado): la intersección de los rangos EcoCrop de sus tres especies (festuca 6102, trébol blanco 2105, lotus 7410), para que las tres estén dentro de su rango. La fijación de nitrógeno (nivel 1) es un supuesto por llevar dos leguminosas, y no hay consumo de agua con fuente.",
-    "agronomy": "Valores típicos de referencias agronómicas generales (FAO, SARE) usados en demo/js/data.js: consumo de agua y fijación de nitrógeno. Pendientes de validación con experto."
+    "agronomy": "Valores típicos de referencias agronómicas generales (FAO, SARE): consumo de agua y fijación de nitrógeno. Pendientes de validación con experto."
   },
   "units": {
     "temperatureC": "Temperatura en °C (óptima y límites absolutos)",

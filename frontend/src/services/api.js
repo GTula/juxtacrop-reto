@@ -58,14 +58,8 @@ export const getConditions = (body) => request("/conditions", body);
 /** @param {Api.FieldRequest} body @returns {Promise<Api.VegetationResponse>} */
 export const getVegetation = (body) => request("/vegetation", body);
 
-/** @param {Api.PlanComparisonRequest} body @returns {Promise<Api.PlanComparisonResponse>} */
-export const comparePlans = (body) => request("/plan-comparisons", body);
-
 /** @param {Api.RotationCheckRequest} body @returns {Promise<Api.RotationCheckResponse>} */
 export const checkRotation = (body) => request("/rotation-checks", body);
-
-/** @param {Api.SuitabilityRequest} body @returns {Promise<Api.SuitabilityResponse>} */
-export const getSuitability = (body) => request("/suitability", body);
 
 /** @param {Api.PlanCheckRequest} body @returns {Promise<Api.PlanCheckResponse>} */
 export const checkPlan = (body) => request("/plan-check", body);
