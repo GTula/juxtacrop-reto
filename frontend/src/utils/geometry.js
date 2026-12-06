@@ -1,4 +1,4 @@
-// Geometría del trazado de campo y parcelas (portada de demo/js/app.js).
+// Geometría del trazado de campo y parcelas.
 import * as turf from "@turf/turf";
 
 export const MIN_PLOT_M2 = 200;

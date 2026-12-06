@@ -5,7 +5,7 @@ from itertools import combinations
 from shapely.geometry import shape
 
 from app.core.errors import InvalidInput
-from app.schemas.contract import FieldRequest, Plan, PlotHistory
+from app.schemas.contract import FieldRequest, PlotHistory
 from app.services.catalog import crop_ids
 
 BORDER_TOLERANCE_DEG = 1e-7  # ~1 cm: bordes compartidos con el campo
@@ -62,17 +62,3 @@ def validate_history(history: list[PlotHistory], plot_ids: set[str]) -> None:
             raise InvalidInput("duplicate_season", f"{where}.entries", "Temporada repetida")
         for j, entry in enumerate(item.entries):
             _check_references(item.plotId, entry.crop, plot_ids, f"{where}.entries.{j}")
-
-
-def validate_plans(plans: list[Plan], plot_ids: set[str]) -> None:
-    if plans[0].id == plans[1].id:
-        raise InvalidInput("duplicate_plan_id", "plans.1.id", "Los planes deben tener identificadores distintos")
-
-    for i, plan in enumerate(plans):
-        cells = set()
-        for j, item in enumerate(plan.assignments):
-            where = f"plans.{i}.assignments.{j}"
-            _check_references(item.plotId, item.crop, plot_ids, where)
-            if (item.plotId, item.season) in cells:
-                raise InvalidInput("duplicate_assignment", where, "Ya hay un cultivo en esa parcela y temporada")
-            cells.add((item.plotId, item.season))

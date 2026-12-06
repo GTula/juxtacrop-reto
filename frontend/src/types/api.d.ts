@@ -40,24 +40,6 @@ export interface PlotHistory {
   entries: { season: Season; crop: string }[];
 }
 
-export interface Assignment {
-  plotId: string;
-  season: Season;
-  crop: string;
-}
-
-export interface Plan {
-  id: string;
-  name: string;
-  assignments: Assignment[];
-}
-
-export interface PlanComparisonRequest extends FieldRequest {
-  history: PlotHistory[];
-  plans: [Plan, Plan];
-  scenario: Scenario;
-}
-
 export interface RotationSuggestionRequest {
   field: Polygon;
   plots: Plot[];
@@ -213,17 +195,6 @@ export interface VegetationResponse {
     reason: string | null;
     monthly: { month: string; ndvi: number }[];
   }[];
-}
-
-export interface PlanComparisonResponse {
-  simulated: boolean;
-  scenario: Scenario;
-  evaluations: {
-    planId: string;
-    plots: { plotId: string; score: number | null; reason: string | null; warnings: string[] }[];
-  }[];
-  /** scoreDelta: plan 2 menos plan 1 */
-  differences: { plotId: string; scoreDelta: number | null; factors: string[] }[];
 }
 
 export interface RotationAlternative {

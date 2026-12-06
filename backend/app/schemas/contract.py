@@ -74,24 +74,6 @@ class PlotHistory(BaseModel):
     entries: list[HistoryEntry] = Field(default_factory=list, max_length=6)
 
 
-class Assignment(BaseModel):
-    plotId: str
-    season: str = Field(pattern=SEASON_PATTERN)
-    crop: str
-
-
-class Plan(BaseModel):
-    id: str = Field(min_length=1)
-    name: str
-    assignments: list[Assignment] = Field(min_length=1)
-
-
-class PlanComparisonRequest(FieldRequest):
-    history: list[PlotHistory]
-    plans: list[Plan] = Field(min_length=2, max_length=2)
-    scenario: Scenario
-
-
 class Constraints(BaseModel):
     irrigation: bool = False
     specializedMachinery: bool = False
@@ -214,31 +196,6 @@ class PlotVegetation(BaseModel):
 
 class VegetationResponse(BaseModel):
     plots: list[PlotVegetation]
-
-
-class PlotEvaluation(BaseModel):
-    plotId: str
-    score: float | None
-    reason: str | None = None  # motivo cuando no hay puntaje
-    warnings: list[str] = Field(default_factory=list)
-
-
-class PlanEvaluation(BaseModel):
-    planId: str
-    plots: list[PlotEvaluation]
-
-
-class PlotDifference(BaseModel):
-    plotId: str
-    scoreDelta: float | None  # plan 2 menos plan 1
-    factors: list[str]
-
-
-class PlanComparisonResponse(BaseModel):
-    simulated: bool
-    scenario: Scenario
-    evaluations: list[PlanEvaluation]
-    differences: list[PlotDifference]
 
 
 class Evidence(BaseModel):

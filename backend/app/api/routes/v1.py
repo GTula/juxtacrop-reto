@@ -14,14 +14,13 @@ from app.services.climatology import get_climatology
 from app.services.site import plot_site
 from app.services.vegetation import get_ndvi
 from app.schemas import contract as c
-from app.services import mocks
 from app.domain.rotacion.rules import season_id, season_index
 from app.services.catalog import crop_ids, load_catalog
 from app.services.export.excel import build_xlsx
 from app.services.export.pdf import build_pdf
 from app.services.weather import get_conditions
 from app.services.locations import search_locations
-from app.services.validation import validate_field, validate_history, validate_plans
+from app.services.validation import validate_field, validate_history
 from app.services import fields as field_store
 
 router = APIRouter(
@@ -95,15 +94,6 @@ def vegetation(request: c.ConditionsRequest):
             "source": "MODIS MOD13Q1 (NASA, ORNL DAAC)", "resolution": "250 m",
             "period": request.referencePeriod, "coverage": ndvi["coverage"]}})
     return {"plots": plots}
-
-
-@router.post("/plan-comparisons", response_model=c.PlanComparisonResponse)
-def plan_comparisons(request: c.PlanComparisonRequest):
-    validate_field(request)
-    plot_ids = {plot.id for plot in request.plots}
-    validate_history(request.history, plot_ids)
-    validate_plans(request.plans, plot_ids)
-    return mocks.compare_plans(request)
 
 
 @router.post("/rotation-checks", response_model=c.RotationCheckResponse)
