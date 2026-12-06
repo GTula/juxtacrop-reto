@@ -255,6 +255,20 @@
       ],
       "note": "6 temporadas (3 años) es un valor provisorio: las praderas rara vez pasan de 4 años."
     },
+    "pasturemix": {
+      "plantings": [
+        {
+          "type": "pasture",
+          "sowing": [
+            4,
+            5
+          ],
+          "seasons": 6,
+          "verified": false
+        }
+      ],
+      "note": "Mezcla de festuca, trébol blanco y lotus. La siembra y la duración (6 temporadas) se toman de la alfalfa: no hay fuente propia de la mezcla."
+    },
     "redclover": {
       "plantings": [
         {

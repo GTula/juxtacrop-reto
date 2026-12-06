@@ -14,6 +14,7 @@ export const CROP_STYLE = {
   vetch: { color: "#7E79B8" },
   redclover: { color: "#C46A8A" },
   alfalfa: { color: "#8E6FB5" },
+  pasturemix: { color: "#4F8A5B" },
 };
 
 export const cropStyle = (id) => CROP_STYLE[id] ?? { color: "#9AA89A" };

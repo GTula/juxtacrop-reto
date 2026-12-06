@@ -13,8 +13,9 @@ def test_crop_parameters_are_complete_and_consistent():
         assert t["min"] <= t["optimalMin"] <= t["optimalMax"] <= t["max"], crop["id"]
         assert crop["annualRainfallMm"]["min"] <= crop["annualRainfallMm"]["max"], crop["id"]
         assert 0 < crop["cycleDays"]["min"] <= crop["cycleDays"]["max"], crop["id"]
-        assert crop["waterUseMm"] > 0 and crop["family"], crop["id"]
+        assert crop["family"], crop["id"]
+        assert crop["waterUseMm"] is None or crop["waterUseMm"] > 0, crop["id"]  # None: sin dato con fuente
         assert crop["nitrogenFixation"] in (0, 1, 2), crop["id"]
         assert crop["season"] in ("summer", "winter", "perennial"), crop["id"]
         # En el catálogo actual, solo las leguminosas fijan nitrógeno
-        assert (crop["nitrogenFixation"] > 0) == (crop["family"] == "Fabaceae"), crop["id"]
+        assert (crop["nitrogenFixation"] > 0) == ("Fabaceae" in crop["family"]), crop["id"]
